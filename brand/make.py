@@ -88,5 +88,5 @@ def sun():
 
 w = {n: f'<g id="w-{n}">{wheel(*v, inner=n=="far")}</g>' for n, v in car.WHEELS.items()}
 def write(name, vb, body): open('brand/'+name, 'w').write(f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="{vb}">{body}</svg>\n')
-write('logo.svg', '10 114 946 744', g_('sun', sun())+g_('butteR', BR)+g_('butteL', BL)+g_('dustR', DR)+g_('dustL', DL)+g_('dustM', DM)+g_('plate', PLATE)
+write('logo.svg', '2 106 962 760', g_('sun', sun())+g_('butteR', BR)+g_('butteL', BL)+g_('dustR', DR)+g_('dustL', DL)+g_('dustM', DM)+g_('plate', PLATE)
       + g_('car', w['far']+g_('arms', car.ARMS)+w['rear']+g_('body', car.BODY)+g_('lamps', car.LAMPS)+w['near'])+g_('word1', WORD1)+g_('word2', WORD2))

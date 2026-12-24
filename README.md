@@ -49,6 +49,7 @@ SVG собираются скриптами из исходной картинк
 python3 brand/make.py     # logo.svg: фон и буквы обведены, машина нарисована в car.py, колёса строит wheel.py
 python3 brand/emblem.py   # emblem.svg
 python3 brand/motion.py   # wheels.svg (кадры катящегося колеса) и parts/strokes.json
+node brand/render.js      # общая обводка в logo.svg и PNG (нужен playwright), после make.py и emblem.py
 ```
 
 ## Тесты

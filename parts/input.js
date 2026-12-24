@@ -1,7 +1,7 @@
 /* ================= input ================= */
 const keys={}, touch={steer:0,gas:0,brake:0,nitro:0,hand:0}; let auto=saved.auto??true, demo=!saved.drive;
 function setAuto(v){auto=v;$('bAuto').setAttribute('aria-pressed',v)}
-function takeOver(){demo=false;BRAND.rest();fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;if(!muted)setSound(true)}
+function takeOver(){demo=false;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;if(!muted)setSound(true)}
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
 addEventListener('keydown',e=>{ if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});

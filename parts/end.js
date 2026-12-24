@@ -9,7 +9,7 @@ function gauge(sp){ ax.clearRect(0,0,264,264); ax.save();ax.translate(132,132); 
 const ZI=['<path d="M2 21L5 6h4l2 15M13 21l2-12h4l3 12"/>','<path d="M4 5l7 7-7 7M12 5l7 7-7 7"/>','<path d="M2 20l4-8 5-2 4 10zM14 20l3-6 4 2 1 4z"/>','<path d="M2 18h20M5 18l3-6h4l2 6M17 6.500a2.500 2.500 0 1 0 .1 0"/>','<path d="M2 21V12a10 10 0 0 1 20 0v9M7 21v-8a5 5 0 0 1 10 0v8"/>','<path d="M12 22c1-5 1-8 0-12M12 10C9 6 5 6 3 9M12 10c3-4 7-4 9-1M12 10C10 5 7 3 5 3.500M12 10c2-5 5-7 7-6.500"/>','<path d="M12 22v-8M12 17l-4-3M12 15.500l4-3M7 14.500a4 4 0 0 1-1.500-7.500A6.500 6.500 0 0 1 18 6a4.300 4.300 0 0 1-1 8.500"/>'];
 let combo=0,comboT=0,trickQ=[],trickBusy=0; const STAR='<svg viewBox="0 0 24 24"><path d="M12 2l3 6.700 7.200.8-5.400 4.900 1.500 7.200L12 18l-6.300 3.600 1.500-7.200L1.800 9.500 9 8.700z"/></svg>';
 function trick(name,val,pts,stars){ if(demo) return; combo=comboT>0?Math.min(combo+1,9):1; comboT=5; const p=Math.round(pts*combo/10)*10; score+=p; trickQ.push({name,val,p,stars,combo}); if(trickQ.length>2) trickQ.shift(); }
-function showTrick(o){ const e=$('trick'); e.classList.remove('on'); $('tName').textContent=o.name;$('tVal').textContent=o.val;$('tPts').textContent='+'+fmt(o.p);$('tMul').textContent=o.combo>1?'×'+o.combo:'';$('tStars').innerHTML=STAR.repeat(o.stars); void e.offsetWidth; if(!OPT.tricks){trickBusy=.1;return} e.classList.add('on'); trickBusy=2.3; play('trick',.55,1+o.combo*.05,0,.5); if(o.stars>2) play('crowd',.5,1,0,3); }
+function showTrick(o){ const e=$('trick'); e.classList.remove('on'); $('tName').textContent=o.name;$('tVal').textContent=o.val;$('tPts').textContent='+'+fmt(o.p);$('tMul').textContent=o.combo>1?'×'+o.combo:'';$('tStars').innerHTML=STAR.repeat(o.stars); void e.offsetWidth; if(!OPT.tricks){trickBusy=.1;return} e.classList.add('on'); trickBusy=3.35; play('trick',.55,1+o.combo*.05,0,.5); if(o.stars>2) play('crowd',.5,1,0,3); }
 const ev={air:0,flip:0,roll:0,dr:0,dl:0,dg:0,fast:0,wet:0,down:0,soft:0};
 function tricks(dt){
   comboT-=dt; const sp=Math.hypot(car.v.x,car.v.z);
@@ -33,7 +33,7 @@ function hud(dt){
   const k=Math.round(sp); if(k!==shown)$('kmh').textContent=shown=k; gauge(sp);
   $('dist').textContent=maxZ<1000?`${Math.round(maxZ)} м`:`${dec(maxZ/1000,2)} км`; $('pts').textContent=score?fmt(score):'';
   $('nitro').firstElementChild.style.transform=`scaleX(${car.nitro})`;
-  const z=typeOf(Math.floor(car.p.z/SEG)); if(z!==zoneNow){zoneNow=z;$('zName').textContent=ZN[z];$('zIcon').innerHTML=ZI[z];if(!demo&&OPT.zone){$('zone').classList.add('on');zoneT=2.6}} if(zoneT>0&&(zoneT-=.05)<=0)$('zone').classList.remove('on');
+  const z=typeOf(Math.floor(car.p.z/SEG)); if(z!==zoneNow){zoneNow=z;$('zName').textContent=ZN[z];$('zIcon').innerHTML=ZI[z];if(!demo&&OPT.zone){$('zone').classList.add('on');zoneT=3.6}} if(zoneT>0&&(zoneT-=.05)<=0)$('zone').classList.remove('on');
 }
 
 /* ================= main loop ================= */
@@ -47,7 +47,7 @@ function tick(dt){ gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); contro
 function frame(now){
   requestAnimationFrame(frame);
   if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
-    if(n<7) return; ready=true; shadeAll(); cabWarm(); last=performance.now(); BRAND.wipe(()=>{$('load').remove();if(demo)BRAND.intro()}); }
+    if(n<7) return; ready=true; shadeAll(); cabWarm(); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
   if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:2.5); mirrorStep(); R.render(scene,cam);
   // adaptive resolution
