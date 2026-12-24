@@ -11,17 +11,21 @@ function fitCar(sp){ // turn a spec into wheels, loads and spring rates
   for(const w of car.wheels) w.om=car.v.length()/w.r; }
 const f=V(),T=V(),up=V(),fw=V(),lf=V(),rel=V(),hub=V(),pv=V(),wf=V(),tf=V(),ts=V(),Fc=V(),t1=V(),t2=V(),iq=new THREE.Quaternion();
 const addF=(F,r)=>{f.add(F);T.add(t2.crossVectors(r,F))};
+/* The hardest blow of the frame for the sound: v is the speed into the obstacle in m/s, kind: 0 ground, 2 stone or cliff, 3 tree.
+   A blow starts a sound only on a new contact: a car that leans on something or slides along it stays quiet until it is hit harder. */
+const blow={v:0,kind:0,pan:0}, touchT={g:-9,l:-9,r:-9}; let physT=0;
+function knock(v,kind,o,k,pan){ const fresh=physT-(o[k]??-9)>.22; o[k]=physT; if(v>(fresh?.5:3)&&v>blow.v){blow.v=v;blow.kind=kind;blow.pan=pan} }
 const input={steer:0,gas:0,brake:0,hand:0,nitro:0};
 function normalAt(x,z,o){const e=.35;return o.set(groundAt(x-e,z)-groundAt(x+e,z),2*e,groundAt(x,z-e)-groundAt(x,z+e)).normalize()}
 function reset(z){ const s={...at(z)},s1=at(z+4).c; car.p.set(s.c,0,z); car.q.setFromAxisAngle(UP,Math.atan2(s1-s.c,4)); 
   let y=-1e9;for(let a=-2;a<=2;a+=.5)for(let b=-1.2;b<1.3;b+=.6)y=Math.max(y,groundAt(s.c+b,z+a)); car.p.y=y+COMY+.12; car.v.set(0,0,0);car.w.set(0,0,0);car.flip=0;
   for(const w of car.wheels){w.s=w.s0-.05;w.sv=0;w.om=0;w.pv=0;w.sq=0} }
-function step(h){
+function step(h){ physT+=h;
   f.set(0,-M*G,0);T.set(0,0,0);
   up.set(0,1,0).applyQuaternion(car.q);fw.set(0,0,1).applyQuaternion(car.q);lf.set(1,0,0).applyQuaternion(car.q);
   const vf=car.v.dot(fw), sp=car.v.length(), boost=input.nitro&&car.nitro>0&&input.gas>.1;
   car.thr=damp(car.thr,input.gas,9,h);
-  const wantRev=input.brake>.1&&vf<1.5&&input.gas<.1;
+  const wantRev=eng.run&&input.brake>.1&&vf<1.5&&input.gas<.1; // with the engine off the pedal only brakes
   let drive=car.thr*Math.min(spec.F,(boost?1.8:1)*spec.P/Math.max(4,Math.abs(vf)))*(boost?1.35:1); if(wantRev) drive=-input.brake*6000*kM*clamp(1+vf/9,0,1);
   const brake=wantRev?0:Math.max(input.brake*3000,input.gas<.05&&sp<1.5?900:0)*kM*4/NW; car.brk=brake;
   const maxA=lerp(.60,.15,clamp((sp-4)/30,0,1)); car.steer=damp(car.steer,input.steer*maxA,8,h);
@@ -67,11 +71,11 @@ function step(h){
   for(const b of BP){ rel.copy(b).applyQuaternion(car.q); hub.copy(car.p).add(rel); pv.crossVectors(car.w,rel).add(car.v);
     const y=groundAt(hub.x,hub.z)-hub.y;
     if(y>0){ scrape=true; normalAt(hub.x,hub.z,t1); const vn=pv.dot(t1),N=clamp(55000*y*t1.y-3500*vn,0,45000)*kM; wf.copy(pv).addScaledVector(t1,-vn); const l=wf.length(); 
-      Fc.copy(t1).multiplyScalar(N).addScaledVector(wf,-Math.min(.35*N,l*900)/(l+.01)); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*6e-6); if(vn<-2.5)car.hitRock=Math.max(car.hitRock||0,-vn/16); }
+      Fc.copy(t1).multiplyScalar(N).addScaledVector(wf,-Math.min(.35*N,l*900)/(l+.01)); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*6e-6); knock(-vn*.6,0,touchT,'g',0); }
     const q=at(hub.z),d=hub.x-q.c,sd=d>0?1:-1,lim=(d>0?q.l:q.r)+q.tw-1.2,e=Math.abs(d)-lim;
-    if(e>0){ t1.set(-sd,0,sd*dc).normalize(); const vn=pv.dot(t1),N=clamp(38000*e-3000*vn,0,40000)*kM; Fc.copy(t1).multiplyScalar(N); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*8e-6); if(vn<-1.5)car.hitRock=Math.max(car.hitRock||0,-vn/9); } }
+    if(e>0){ t1.set(-sd,0,sd*dc).normalize(); const vn=pv.dot(t1),N=clamp(38000*e-3000*vn,0,40000)*kM; Fc.copy(t1).multiplyScalar(N); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*8e-6); knock(-vn,2,touchT,sd>0?'l':'r',(b.x>0?-1:1)*.4); } }
   for(const o of near) if(o.kind>=2) for(const z of spec.sph){ rel.copy(fw).multiplyScalar(z); hub.copy(car.p).add(rel); t1.set(hub.x-o.x,hub.y-o.y-o.h*.25,hub.z-o.z); if(o.kind>=3) t1.y=0; const l=t1.length(),e=o.r*.9+.95-l;
-    if(e>0&&l>.01){t1.divideScalar(l);pv.crossVectors(car.w,rel).add(car.v);const N=clamp(70000*e-4000*pv.dot(t1),0,70000)*kM;Fc.copy(t1).multiplyScalar(N);addF(Fc,rel);car.hit=Math.max(car.hit,N/kM*7e-6);scrape=true;const im=Math.max(0,-pv.dot(t1))/9;if(!o.touched||im>.25){car.hitRock=Math.max(car.hitRock||0,im);car.hitPan=t1.dot(lf)*.5}o.touched=1} }
+    if(e>0&&l>.01){t1.divideScalar(l);pv.crossVectors(car.w,rel).add(car.v);const N=clamp(70000*e-4000*pv.dot(t1),0,70000)*kM;Fc.copy(t1).multiplyScalar(N);addF(Fc,rel);car.hit=Math.max(car.hit,N/kM*7e-6);scrape=true;knock(-pv.dot(t1),o.kind==3?3:2,o,'ct',t1.dot(lf)*.5);o.touched=1} }
   // water rocks the car: slow uneven roll, pitch and heave, weaker at speed, stronger while the wheels churn. hullWaves() keeps time with it
   { let d=0,c=0; for(const w of car.wheels){ d+=Math.min(1,w.wet/.30)/NW; if(w.wet>.02) c+=Math.min(1,Math.abs(w.om*w.r-vf)/9)/NW; } car.afloat=damp(car.afloat||0,d,2.5,h); car.churn=damp(car.churn||0,c,4,h); car.bob=((car.bob||0)+h)%628.3185;
     const lift=1-ground/NW,k=car.afloat*(1-.7*clamp(sp/14,0,1))*(1+.5*car.churn)*(1-.75*lift)*kM,b=car.bob; if(lift>0&&car.afloat>.05){ t1.copy(car.w).addScaledVector(up,-car.w.dot(up)); T.addScaledVector(t1,-3200*kM*lift*car.afloat).addScaledVector(t1.crossVectors(up,UP),5000*kM*lift*car.afloat); } // off the bed only the water holds it level

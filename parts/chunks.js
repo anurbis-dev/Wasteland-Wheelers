@@ -166,7 +166,7 @@ function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.
   let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
   for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
-  const z0=ci*CH, grp=new THREE.Group(), rocks=[], sink=[], stain=(x,z,a,b,h=1e6,y)=>{const g=groundAt(x,z),e=.6; sink.push(x,z,a,b,h,y===undefined?0:y-g,(groundAt(x+e,z)-groundAt(x-e,z))/2/e,(groundAt(x,z+e)-groundAt(x,z-e))/2/e)}, /* outline, half height and centre above the ground, slope of the ground: see shSink */ s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
+  const z0=ci*CH, grp=new THREE.Group(), rocks=[], brush=[], sink=[], stain=(x,z,a,b,h=1e6,y)=>{const g=groundAt(x,z),e=.6; sink.push(x,z,a,b,h,y===undefined?0:y-g,(groundAt(x+e,z)-groundAt(x-e,z))/2/e,(groundAt(x,z+e)-groundAt(x,z-e))/2/e)}, /* outline, half height and centre above the ground, slope of the ground: see shSink */ s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
   const fe=new Float32Array(17*11*2); const colD=(s,i)=>{const u=i/FC*2-1,e=1+.9*s.pl;return Math.sign(u)*Math.pow(Math.abs(u),e)*((u>0?s.l:s.r)+s.tw+1.2)};
   { // floor: heights with one border row on each side, normals from neighbours, sun intervals on a coarse lattice
     const W=FC+1,n=W*(ROWS+1),P=new Float32Array(n*3),N=new Float32Array(n*3),A=new Float32Array(n*4);
@@ -327,9 +327,11 @@ function* buildChunk(ci){
       for(const o of list) if(o.kind==2||o.kind==5) dab(o,o.r*1.9+.5,.62); for(const o of bush) dab(o,o.s*1.5+.4,.5); for(const o of palms.flat()) dab(o,1.3+o.s,.45); trees.forEach((l,v)=>{for(const o of l) dab(o,[2.8,2.6,3.2,2.2,3.0,1.5,1.8][v],.55)}); for(const o of ferns) dab(o,o.s+.5,.32);
       flo.setAttribute('occ',BA(O,1)); }
     yield; for(let k=ci*CH/10;k<(ci+1)*CH/10;k++){giSlice(k);giLight(giSlot(k));giLight(giSlot(k));yield}
+    // soft plants a car drives through: r is how far they reach, w how woody they are
+    for(const o of bush) brush.push({x:o.x,z:o.z,r:o.s*.8,w:1}); for(const o of palms.flat()) if(o.s<=.42) brush.push({x:o.x,z:o.z,r:o.s*1.6,w:.5}); for(const l of [ferns,fernF,broads]) for(const o of l) if(o.s>.3) brush.push({x:o.x,z:o.z,r:o.s*.7,w:.25});
     for(const o of list) if(o.kind&&o.kind<5) rocks.push(o); for(const o of palms.flat()) if(o.s>.42) rocks.push({x:o.x,z:o.z,y:o.y,r:.3*o.s*(o.th?.5+.5*o.th:1),h:9,kind:3}); for(let v=0;v<6;v++) for(const o of trees[v]) rocks.push({x:o.x,z:o.z,y:o.y,r:.12+vg.trees[v].r0*o.s*o.th,h:9,kind:3}); }
   grp.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false; if(o.isMesh&&!o.renderOrder&&!o.material.transparent) o.renderOrder=.5}); // the expensive ground and walls come after the car and the plants that hide them
-  scene.add(grp); for(const m of grp.userData.rec||[]){ m.P.recs.push(m); if(Math.abs(z0+CH/2-cam.position.z)<90) m.P.dirty=true } chunks.set(ci,{grp,rocks,falls,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
+  scene.add(grp); for(const m of grp.userData.rec||[]){ m.P.recs.push(m); if(Math.abs(z0+CH/2-cam.position.z)<90) m.P.dirty=true } chunks.set(ci,{grp,rocks,falls,brush,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
 }
 // buffers shared with other chunks stay on the GPU: disposing a geometry that still holds them would upload them all over again
 function freeMesh(o){ const g=o.geometry; if(!g) return; if(o.isInstancedMesh){ for(const k in g.attributes) if(!g.attributes[k].isInstancedBufferAttribute) g.deleteAttribute(k); g.setIndex(null); o.dispose() } else if(g.index===floorIB||g.index===wallIB) g.setIndex(null); g.dispose(); }
@@ -356,7 +358,7 @@ function plantLod(){ const z=cam.position.z; const z0=Math.min(z-8,Math.max(car.
   }
   poolStep(); }
 const rayGeo=new THREE.PlaneGeometry(1,2);
-const near=[];                    // rocks close to the car, refreshed every frame
-function gatherRocks(x,z){ near.length=0; const c=Math.floor(z/CH); for(let i=c-1;i<=c+1;i++){const k=chunks.get(i); if(k) for(const o of k.rocks) if(Math.abs(o.x-x)<6&&Math.abs(o.z-z)<6) near.push(o);} }
+const near=[],nearB=[];           // rocks and soft plants close to the car, refreshed every frame
+function gatherRocks(x,z){ near.length=nearB.length=0; const c=Math.floor(z/CH); for(let i=c-1;i<=c+1;i++){const k=chunks.get(i); if(k) for(const o of k.rocks) if(Math.abs(o.x-x)<6&&Math.abs(o.z-z)<6) near.push(o); if(k) for(const o of k.brush) if(Math.abs(o.x-x)<5&&Math.abs(o.z-z)<5) nearB.push(o);} }
 let onRock=0;
 function surf(x,z){ let y=groundAt(x,z); for(const o of near) if(o.kind==1){const dx=x-o.x,dz=z-o.z,q=(dx*dx+dz*dz)/(o.r*o.r*.9); if(q<1){const h=o.y+o.h*.92*Math.sqrt(1-q);if(h>y+.03){y=h;onRock=o.h}}} return y; }
