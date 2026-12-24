@@ -143,7 +143,7 @@ function groundInfo(x,z,y,steep=0){ const s=at(z),d=x-s.c,ad=Math.abs(d),f=s.f,w
   const gm=gn>.02?sstep(.90,1.12,gn*.66+nB*.75+nA*.35+nC*.12-.12):0; { const q=.75+.5*nA,h=nC*.8+nB*.3; mx(C,lerp(.065,.2,h)*q,lerp(.095,.2,h)*q,lerp(.022,.055,h)*q,gm); mx(C,.23,.10,.055,sstep(.8,1,gn)*(1-gm)*.5); } let green=gm*(1-fst);
   if(fst>0){ const pth=sstep(.25,.75,clamp(-az,0,1)+(nB-.5)*.7),e=sstep(.3,.7,nB)*.97+0,h=nB*.6+.225,l=sstep(.40,.55,nA*.45+nB*.55); const M=[lerp(.115,.030+.085*h,l),lerp(.078,.066+.109*h,l),lerp(.027,.012+.02*h,l)]; mx(M,lerp(.105,.235,e)*.97,lerp(.052,.125,e)*.97,lerp(.028,.066,e)*.97,pth); mx(C,M[0],M[1],M[2],fst); green=Math.max(green,fst*(1-pth)*(.35+.65*l)); }
   C[3]=green*(1-sstep(.10,.40,wall)*(1-fst)); return C; }
-const DN=mobile?900:1700,du={p:new Float32Array(DN*3),v:new Float32Array(DN*3),q:new Float32Array(DN*4),r:new Float32Array(DN*4),k:new Float32Array(DN*3),by:new Float32Array(DN),free:new Uint8Array(DN),rv:new Float32Array(DN),g:new Float32Array(DN),wt:new Uint8Array(DN),i:0,life:new Float32Array(DN),max:new Float32Array(DN)};
+const DN=mobile?900:1700,du={p:new Float32Array(DN*3),v:new Float32Array(DN*3),q:new Float32Array(DN*4),r:new Float32Array(DN*4),k:new Float32Array(DN*3),by:new Float32Array(DN),free:new Uint8Array(DN),rv:new Float32Array(DN),g:new Float32Array(DN),wt:new Uint8Array(DN),gl:new Uint8Array(DN),i:0,life:new Float32Array(DN),max:new Float32Array(DN)};
 // quads turned to the camera, one instance each (points have a size limit on phones and vanish when their centre leaves the view)
 const dg=new THREE.InstancedBufferGeometry();dg.setAttribute('position',FB([-1,-1,0,1,-1,0,1,1,0,-1,1,0],3));dg.setIndex([0,1,2,0,2,3]);dg.instanceCount=DN; for(const[n,a,c]of[['at',du.p,3],['q',du.q,4],['r',du.r,4],['kc',du.k,3],['ve',du.v,3]])dg.setAttribute(n,new THREE.InstancedBufferAttribute(a,c).setUsage(THREE.DynamicDrawUsage));
 /* Heights around the camera in a wrapping texture, rows and columns are filled in as it moves. Clouds read it to fade out softly
@@ -192,7 +192,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
    else if(kd<2.5){ a*=1.25*smoothstep(.4,2.2,L)*soft(.35); k=vec3(.95,.98,1.)*(lt*.95+uSC*s*.3*sv)*(.7+.3*t.r); }
    else if(kd<3.5){ a*=smoothstep(.5,1.8,L); k=vk*lt*(.75+.5*t.r); }
    else if(kd<7.5&&kd>5.5){ // water: strands lit through from behind, a sheet tears into holes with age
-     float er=vr.z*vr.z; float q0=kd<6.5?t.a*.85:smoothstep(.10+er*.8,.62+er*.7,t.a); a=q0*v.y*(kd<6.5?1.:.50)*smoothstep(1.,3.4,L)*soft(.12); vec3 wc=mix(vec3(.62,.74,.78),vk*1.5,.16);
+     float er=vr.z*vr.z; float q0=kd<6.5?t.a*.85:smoothstep(.10+er*.8,.62+er*.7,t.a); a=q0*v.y*(kd<6.5?1.:.50)*smoothstep(1.8,5.,L)*soft(.12); vec3 wc=mix(vec3(.60,.68,.68),vk*1.6,.42);
      k=wc*(lt*(.42+.62*t.r*t.r)+uSC*sv*(s*.9+.16*smoothstep(.80,1.,t.r))); }
    else if(kd>8.5){ a*=smoothstep(.5,1.6,L); k=vk*lt*(.30+.62*t.r*t.r); }
    else if(kd>7.5){ a*=smoothstep(.5,1.6,L); k=pow(t.rgb,vec3(2.2))*1.25*lt; }
@@ -209,7 +209,7 @@ const dustTone=(x,z,y)=>{const F=at(z).f,c=groundInfo(x,z,y),g=c[3]*.75,q=[.30,.
 // how much sun reaches a cloud at a point (0 in shade); measured where the dust is, not where the car is
 let puffLit=1; // the sunlit interval of a spot never changes, so it is measured once per 2 m cell, exactly as the ground does it
 const litC=new Map(); function litAt(x,y,z){ const i=Math.round(x/2),j=Math.round(z/2),k=i*100003+j; let e=litC.get(k); if(!e){ bakeSun(i*2,groundAt(i*2,j*2)+.4,j*2,D7,1.6); if(litC.size>4000) litC.clear(); litC.set(k,e=[BE[0],BE[1]]); } const t=U.uTh.value; return sstep(e[0]-.035,e[0]+.035,t)*(1-sstep(e[1]-.035,e[1]+.035,t)); }
-function puff(x,y,z,vx,vy,vz,size,al,life,kind=0){const i=du.i,r=Math.random;du.i=(i+1)%DN;du.p.set([x-org.x,y-org.y,z-org.z],i*3);du.v.set([vx,vy,vz],i*3);du.q.set([size,0,r(),kind],i*4);du.life[i]=du.max[i]=life;alpha[i]=al;du.by[i]=y-org.y-.1;du.free[i]=0;
+function puff(x,y,z,vx,vy,vz,size,al,life,kind=0){const i=du.i,r=Math.random;du.i=(i+1)%DN;du.p.set([x-org.x,y-org.y,z-org.z],i*3);du.v.set([vx,vy,vz],i*3);du.q.set([size,0,r(),kind],i*4);du.life[i]=du.max[i]=life;alpha[i]=al;du.by[i]=y-org.y-.1;du.free[i]=0;du.gl[i]=0;
   const v=.86+.28*r(); du.k.set([PC[0]*v,PC[1]*v,PC[2]*v],i*3); du.g[i]=.55+r()*r()*1.3+r()*.35;
   du.r.set([r()*6.283,ROWT[kind]+(kind==8?(r()<.36?1:r()<.5?0:r()<.5?2:3):r()*4|0),0,puffLit],i*4); du.rv[i]=(r()<.5?-1:1)*(kind==0||kind==2?.12+Math.pow(r(),1.7)*3.0:kind==5?.10+r()*r()*1.5:3+r()*9); du.wt[i]=0; return i}
 /* wind: separate waves of sand with calm between them. Each has its own length, speed and density, thick and thin along the way */
