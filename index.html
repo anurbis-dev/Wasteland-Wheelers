@@ -615,9 +615,10 @@ const plantTint=`
     vec3 bk=mix(mix(vec3(1.22,1.28,1.36),vec3(1.24,.82,.58),clamp(a*1.2-.1,0.,1.)),vec3(.52,.52,.56),i2*.75)*(.72+.56*in1);
     vColor.rgb*=mix(bk,lf,smoothstep(-.05,.09,(color.g-color.r)/(color.g+color.r+.002))); }`;
 const leafLight=`{ vec3 Ls=normalize((viewMatrix*vec4(uSd.y>0.?uSd:-uSd,0.)).xyz); float thr=pow(max(dot(normalize(vViewPosition),-Ls),0.),2.)*.55+.12; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.15,.5)*uSC*thr*sunVis(vA.xy); }`;
+// the phase of the sway repeats every 256 m, the step in which the origin of the plant pools moves
 const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:'uniform float uNr;uniform vec2 uPj;\n',extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
-  { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+ip.x*.5+ip.z*.4;
+  { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+(ip.x+ip.z)*.4908739;
     transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'uNr',NEARW:'1.45',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
@@ -815,6 +816,42 @@ function instanced(grp,geo,mat,list,ox,oy,z0,place,shadow,thr=.2,sun=null){ if(!
   list.forEach((o,i)=>{ place(o,e,p,s); p.x-=ox;p.y-=oy;p.z-=z0; im.setMatrixAt(i,M.compose(p,q.setFromEuler(e),s)); if(o.tint) im.setColorAt(i,c.set(o.tint));
     if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); A.set([BE[0],BE[1],thr,o.g||0],i*4); });
   g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.castShadow=im.receiveShadow=shadow; im.computeBoundingSphere(); grp.add(im); return im; }
+/* Plants of all chunks are drawn from shared pools: one per geometry and detail level. A chunk only keeps records (matrices, sun
+   intervals, colours, bounding spheres); every few frames a pool is refilled with the plants the lens can actually see, nearest strips
+   first. So a dense forest costs what is in the frame, not what has been built around it. */
+const pools=new Map(), PM=2.5; // PM: how far the camera may move before a pool is refilled out of turn, metres
+function plants(geo,mat,list,ox,oy,z0,place,cast,thr,sun){ const n=list.length; if(!n) return null; const k=geo.uuid+(thr==0?'r':''); let P=pools.get(k);
+  if(!P){ if(!geo.boundingSphere) geo.computeBoundingSphere(); pools.set(k,P={geo,mat,thr,cast,recs:[],id:pools.size,near:null,far:null,sh:null,p:V(1e9,0,0),d:V(),dirty:true}) }
+  const R_={P,n,ox,oy,z0,z:0,M:new Float32Array(n*16),A:new Float32Array(n*4),C:new Float32Array(n*3),S:new Float32Array(n*4)},M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V(),s=V(),c=new THREE.Color(),B=geo.boundingSphere;
+  list.forEach((o,i)=>{ place(o,e,p,s); p.x-=ox;p.y-=oy;p.z-=z0; M.compose(p,q.setFromEuler(e),s).toArray(R_.M,i*16); c.set(o.tint||0xffffff).toArray(R_.C,i*3); R_.z+=(p.z+z0)/n;
+    if(!o.sun){ if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); o.sun=[BE[0],BE[1]] } R_.A.set([o.sun[0],o.sun[1],thr,o.g||0],i*4);
+    p.copy(B.center).applyMatrix4(M); R_.S.set([p.x,p.y,p.z,B.radius*Math.max(s.x,s.y,s.z)*1.12+.2],i*4); });
+  return R_; }
+function poolMesh(P,m,n,shadow){ // room for n plants
+  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(); for(const k in P.geo.attributes) g.setAttribute(k,P.geo.attributes[k]); if(P.geo.index) g.setIndex(P.geo.index);
+  const dyn=(k)=>new THREE.InstancedBufferAttribute(new Float32Array(cap*k),k).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aux',dyn(4)); const o=new THREE.InstancedMesh(g,P.mat,0); o.instanceMatrix=dyn(16); o.instanceColor=dyn(3); o.cap=cap; o.frustumCulled=false; o.matrixAutoUpdate=false;
+  if(shadow){ o.castShadow=true; o.onBeforeShadow=()=>{o.count=o.num}; o.onBeforeRender=()=>{o.count=0} } else o.receiveShadow=P.cast; // the casters are drawn into the shadow map only
+  if(m){ scene.remove(m); freeMesh(m) } scene.add(o); return o; }
+const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pL=new THREE.Matrix4(), pD=V();
+function poolFill(P){ const c=cam.position,e=pV.elements,l=pL.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
+    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,lo=z<0?-z*.99-PM:-1,hi=z>400?z-500+PM:z>0?z+PM:1e9,box=sunL.shadow.camera.right+PM,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
+  P.p.copy(c);P.d.copy(pD);P.dirty=false; P.recs.sort((a,b)=>Math.abs(a.z-c.z)-Math.abs(b.z-c.z));
+  for(const r of P.recs){ if(Math.abs(r.z-c.z)-42>hi) continue; const S=r.S,M=r.M,dx=r.ox-c.x,dy=r.oy-c.y,dz=r.z0-c.z;
+    for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,Z=S[j+2]+dz,R=S[j+3]+PM*.4,ix=M[i*16+12]+dx,iz=M[i*16+14]+dz,D=Math.sqrt(ix*ix+iz*iz); if(D>hi||D<lo) continue;
+      const w=-(e[2]*x+e[6]*y+e[10]*Z),vx=Math.abs(e[0]*x+e[4]*y+e[8]*Z),vy=Math.abs(e[1]*x+e[5]*y+e[9]*Z);
+      if((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60)) sets[lens&&D-R<8?0:1].push(r,i);
+      if(P.cast&&Math.abs(l[0]*x+l[4]*y+l[8]*Z+l[12])<box+R&&Math.abs(l[1]*x+l[5]*y+l[9]*Z+l[13])<box+R) sets[2].push(r,i); } }
+  ['near','far','sh'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n,q==2); if(q==0) m.material=leafNear; m.visible=true; m.count=m.num=n;
+    const T=m.instanceMatrix.array,A=m.geometry.attributes.aux.array,C=m.instanceColor.array;
+    for(let i=0;i<n;i++){ const r=s[i*2],a=s[i*2+1],M=r.M,o=i*16,t=a*16; for(let v=0;v<16;v++) T[o+v]=M[t+v]; T[o+12]=M[t+12]+(r.ox-pB.x);T[o+13]=M[t+13]+(r.oy-pB.y);T[o+14]=M[t+14]+(r.z0-pB.z);
+      for(let v=0;v<4;v++) A[i*4+v]=r.A[a*4+v]; for(let v=0;v<3;v++) C[i*3+v]=r.C[a*3+v]; }
+    for(const[a,w]of[[m.instanceMatrix,16],[m.geometry.attributes.aux,4],[m.instanceColor,3]]){ a.clearUpdateRanges();a.addUpdateRange(0,n*w);a.needsUpdate=true } m.position.copy(pB); m.updateMatrix(); }); }
+let poolN=0;
+function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.matrixWorldInverse); cam.getWorldDirection(pD); poolN++;
+  // the shared origin moves rarely, so the numbers in the buffers stay exactly the same from one refill to the next
+  let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
+  { const L=sunL.shadow.camera; pL.lookAt(sunL.position,sunL.target.position,UP).setPosition(0,0,0).transpose(); const t=pL.elements,x=c.x-sunL.target.position.x,y=c.y-sunL.target.position.y,z=c.z-sunL.target.position.z; pL.setPosition(t[0]*x+t[4]*y+t[8]*z,t[1]*x+t[5]*y+t[9]*z,0); }
+  for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
   const z0=ci*CH, grp=new THREE.Group(), rocks=[], s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
   const fe=new Float32Array(17*11*2); const colD=(s,i)=>{const u=i/FC*2-1,e=1+.9*s.pl;return Math.sign(u)*Math.pow(Math.abs(u),e)*((u>0?s.l:s.r)+s.tw+1.2)};
@@ -906,7 +943,7 @@ function* buildChunk(ci){
     for(let j=0;j<=Z;j++){const z=lk.zc-ZR+j*2*ZR/Z,s={...at(z)};for(let i=0;i<=X;i++){const d=(X0+i/X*XW)*lk.sd,x=s.c+d;P.push(x-ox,lk.lvl-oy,z-z0); let r=99,pw=0; for(const h of base){const e=Math.hypot(x-h.x,Math.max(0,Math.abs(z-h.z)-h.w*.4));if(e<r){r=e;pw=h.pw}} D.push(lk.lvl-groundAt(x,z),r,pw);
         A.push(sunAt(i,j,0),sunAt(i,j,1),0,ST?2:0);if(i<X&&j<Z){const a=j*(X+1)+i,b=a+X+1;I.push(a,b,a+1,a+1,b,b+1)}} if(j%8==7) yield;}
     g=new THREE.BufferGeometry();g.setAttribute('position',FB(P,3));g.setAttribute('dep',FB(D,3));g.setAttribute('aux',FB(A,4));g.setIndex(I);const m=new THREE.Mesh(g,waterMat);m.renderOrder=1;grp.add(m); yield; }
-  { const r=rng(ci*7919+SEED),list=ledges,palms=[[],[],[]],ferns=[],broads=[],reeds=[],turf=[],pads=[],trees=Array.from({length:7},()=>[]),rim=[[],[],[]],bush=[],drape=[],fernF=[],hi=[[],[],[],[]],lo=[],small=[],VQ=mobile?.7:1;
+  { const r=rng(ci*7919+SEED),list=ledges,palms=[[],[],[]],ferns=[],broads=[],reeds=[],turf=[],pads=[],trees=Array.from({length:7},()=>[]),rim=[[],[],[]],bush=[],drape=[],fernF=[],VQ=mobile?.7:1;
     const add=(d,z,rad,kind)=>{ if(rad>.3&&gapAt(z,d>0?1:-1)>.2) return; const s=at(z),x=s.c+d,fl=kind==1?.42+r()*.2:.6+r()*.5; const y=groundAt(x,z),sl=Math.hypot(groundAt(x+.5,z)-groundAt(x-.5,z),groundAt(x,z+.5)-groundAt(x,z-.5)); list.push({x,z,y:y-(kind==2?rad*sl*.6:0),r:rad,h:rad*fl,kind,a:r()*6.28,g:s0.o*.7+2*s0.f,b:[r(),r(),r()]})};
     const {pl,sm,rk,tn,o,f:fo}=s0, wd=pl*22, quiet=Math.abs(z0)<=30?.3:1;
     for(let i=0;i<60+rk*50;i++) add((r()*2-1)*(17+wd*.3)*(tn>.5?.5:1),z0+r()*CH,.035+r()*r()*.13,0);
@@ -952,8 +989,7 @@ function* buildChunk(ci){
     yield;
     for(const small of[true,false]) instanced(grp,small?pebGeo:rockGeo,rockMat,list.filter(o=>!o.kind==small),ox,oy,z0,(o,e,p,s)=>{const f=o.kind==1;e.set(f?0:o.b[0]*.6,o.a,f?0:o.b[1]*.6);p.set(o.x,o.y+(o.kind==2||o.kind==5?o.h*.25:0),o.z);s.set(o.r,o.h,o.r*(f?1:.75+o.b[2]*.4))},!small); yield;
     const pv=(o,e,p,s)=>{e.set(o.t,o.a,o.t);p.set(o.x,o.y-.08,o.z);const w=o.s*(o.w||1),e_=o.th?Math.pow(o.th,.2):1; s.set(w*2*e_/(1+e_),o.s*(o.sy||1),w*2/(1+e_))}; // x:z ratio carries the trunk thickness, see the shader
-    const vg=veg(),put=(geo,l,sh,to,low,mat=leafMat,D=LOWD)=>{if(to===hi){ for(let c=0;c<4;c++){const m=instanced(grp,geo,mat,l.filter(o=>clamp((o.z-z0)/10|0,0,3)==c),ox,oy,z0,pv,sh,D,low?gs:null);if(m){m.userData.D=D;hi[c].push(m)}} return }
-      const m=instanced(grp,geo,mat,l,ox,oy,z0,pv,sh,to===lo?-D:to===small?500+MID:0,low?gs:null);if(m&&to)to.push(m)};
+    const vg=veg(),rec=[],hi=1,lo=2,small=3,put=(geo,l,sh,to,low,mat=leafMat,D=LOWD)=>{const m=plants(geo,mat,l,ox,oy,z0,pv,sh,to===hi?D:to===lo?-D:to===small?500+MID:0,low?gs:null);if(m)rec.push(m)};
     // low plants take their sun from the floor lattice
     const gs=o=>{const b=clamp((o.z-z0)/4,0,9.99),s=at(o.z),d=o.x-s.c,u=Math.sign(d)*Math.pow(Math.min(1,Math.abs(d)/((d>0?s.l:s.r)+s.tw+1.2)),1/(1+.9*s.pl)),a=clamp((u+1)*8,0,15.99),i=a|0,j=b|0,q=(j*17+i)*2,fa=a-i,fb=b-j; for(let c=0;c<2;c++) BE[c]=lerp(lerp(fe[q+c],fe[q+2+c],fa),lerp(fe[q+34+c],fe[q+36+c],fa),fb)};
     for(let v=0;v<3;v++){const big=palms[v].filter(o=>o.s>=.6),yng=palms[v].filter(o=>o.s<.6);put(vg.palm[v],big,true,hi,0,leafMat,TREED);put(vg.palmL[v],big,false,lo,0,leafMat,TREED);put(vg.palmB[v],yng,false,small,1);yield} yield;
@@ -963,10 +999,10 @@ function* buildChunk(ci){
     put(vg.drape,drape,false,hi,0,leafMat,TREED);put(vg.drapeL,drape,false,lo,0,leafMat,TREED);[0,1,4].forEach((v,i)=>put(vg.trees[v].lo,rim[i],false));yield;
     if(fo>.3){ const rays=[]; for(let i=0;i<14*fo;i++){const z=z0+r()*CH,s=at(z),x=s.c+(r()-.5)*13;rays.push({x,y:groundAt(x,z),z,s:1.4+r()*2.6,h:5,g:r()*20})} const m=instanced(grp,rayGeo,rayMat,rays,ox,oy,z0,(o,e,p,s)=>{e.set(0,0,0);p.set(o.x,o.y+4.5,o.z);s.setScalar(o.s)},false,1); if(m){m.renderOrder=7;m.frustumCulled=false} }
     if(o>.3||fo>.2) yield* growGrass(grp,ci,ox,oy,gs,turf);
-    for(const m of hi.flat()) m.visible=false; for(const m of small) m.visible=false; const cast=[],cs=(l,h,r,k,off=0)=>{for(const o of l) cast.push(o.x+Math.cos(o.a)*off*o.s,o.z-Math.sin(o.a)*off*o.s,h*o.s*(o.sy||1),r*o.s*(o.w||1),k)};
+    const cast=[],cs=(l,h,r,k,off=0)=>{for(const o of l) cast.push(o.x+Math.cos(o.a)*off*o.s,o.z-Math.sin(o.a)*off*o.s,h*o.s*(o.sy||1),r*o.s*(o.w||1),k)};
     vg.trees.forEach((t,v)=>cs(trees[v],t.top,t.R,t.k,t.off));cs(palms[0],6.6,3.0,.55,1.5);cs(palms[1],8.3,2.6,.58,.2);cs(palms[2],2.9,1.9,.62,.2);cs(bush,.4,1.15,.62);cs(broads,.5,1.2,.42);cs(ferns,.4,1.0,.38);
     for(const o of list) if(o.kind==2||o.kind==5) cast.push(o.x,o.z,o.h*.5,o.r*1.08,.8);
-    grp.userData={cast,small,turf,cells:hi.map((l,c)=>({z:z0+5+c*10,l}))};
+    grp.userData={cast,turf,rec};
     { // contact shade on the ground under stones, plants and along the cliffs
       const W=FC+1,p=flo.attributes.position.array,O=new Float32Array(W*(ROWS+1)), dab=(o,R,k)=>{ const X=o.x-ox,Z=o.z-z0; for(let j=Math.max(0,Math.ceil(Z-R)),e=Math.min(ROWS,Z+R);j<=e;j++){ const w=k*Math.min(1,j/2,(ROWS-j)/2),q=j*W; if(w>0) for(let i=0;i<=FC;i++){ const dx=p[(q+i)*3]-X; if(dx>R||dx<-R) continue; const d=1-(dx*dx+(j-Z)**2)/(R*R); if(d>0) O[q+i]=1-(1-O[q+i])*(1-w*d); } } };
       for(let j=0;j<=ROWS;j++){const s=at(z0+j);for(let i=0;i<=FC;i++){const d=p[(j*W+i)*3]+ox-s.c;O[j*W+i]=.6*sstep(3.2,.2,(d>0?s.l:s.r)+s.tw-Math.abs(d))}}
@@ -974,9 +1010,11 @@ function* buildChunk(ci){
       flo.setAttribute('occ',BA(O,1)); }
     yield; for(let k=ci*CH/10;k<(ci+1)*CH/10;k++){giSlice(k);giLight(giSlot(k));giLight(giSlot(k));yield}
     for(const o of list) if(o.kind&&o.kind<5) rocks.push(o); for(const o of palms.flat()) if(o.s>.42) rocks.push({x:o.x,z:o.z,y:o.y,r:.3*o.s*(o.th?.5+.5*o.th:1),h:9,kind:3}); for(let v=0;v<6;v++) for(const o of trees[v]) rocks.push({x:o.x,z:o.z,y:o.y,r:.12+vg.trees[v].r0*o.s*o.th,h:9,kind:3}); }
-  grp.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false}); scene.add(grp); chunks.set(ci,{grp,rocks,falls,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
+  grp.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false}); scene.add(grp); for(const m of grp.userData.rec||[]){ m.P.recs.push(m); if(Math.abs(z0+CH/2-cam.position.z)<90) m.P.dirty=true } chunks.set(ci,{grp,rocks,falls,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
 }
-function dropChunk(ci){const c=chunks.get(ci);scene.remove(c.grp);c.grp.traverse(o=>{if(o.isInstancedMesh)o.dispose();o.geometry?.dispose()});chunks.delete(ci)}
+// buffers shared with other chunks stay on the GPU: disposing a geometry that still holds them would upload them all over again
+function freeMesh(o){ const g=o.geometry; if(!g) return; if(o.isInstancedMesh){ for(const k in g.attributes) if(!g.attributes[k].isInstancedBufferAttribute) g.deleteAttribute(k); g.setIndex(null); o.dispose() } else if(g.index===floorIB||g.index===wallIB) g.setIndex(null); g.dispose(); }
+function dropChunk(ci){const c=chunks.get(ci);scene.remove(c.grp);for(const m of c.grp.userData.rec||[]){const L=m.P.recs;L.splice(L.indexOf(m),1)}c.grp.traverse(freeMesh);chunks.delete(ci)}
 const AHEAD=9, BEHIND=3; let job=null, jobId=0;
 function streamChunks(z,dir,budget){
   const c=Math.floor(z/CH), lo=c-(dir>0?BEHIND:AHEAD), hi=c+(dir>0?AHEAD:BEHIND), t=performance.now();
@@ -987,14 +1025,14 @@ function streamChunks(z,dir,budget){
   }while(performance.now()-t<budget);
 }
 /* Detail levels cross-fade in the vertex shader: every leaf shrinks to its own stem point, one after another,
-   so nothing switches at once. Here only the cells that are completely out of range are skipped. */
+   so nothing switches at once. Plants out of range or out of the frame are left out when a pool is filled. */
 const LOWD=mobile?22:30, TREED=mobile?34:46, MID=mobile?85:110;
-const lens=(m,on)=>{ if(m.material===leafMat||m.material===leafNear) m.material=on?leafNear:leafMat }, lensR=(m,on)=>{const t=m.material; if(t===wallMat||t===wallNear) m.material=on?wallNear:wallMat; else if(t===rockMat||t===rockNear) m.material=on?rockNear:rockMat};
-function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); if(nr||c.nr){c.nr=nr;for(const m of c.grp.children)lensR(m,nr)} if(!u.cells) continue; const f=Math.abs((k+.5)*CH-z)<MID+20; for(const m of u.small)m.visible=f; grassLod(u.turf,z);
+const lensR=(m,on)=>{const t=m.material; if(t===wallMat||t===wallNear) m.material=on?wallNear:wallMat; else if(t===rockMat||t===rockNear) m.material=on?rockNear:rockMat};
+function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); if(nr||c.nr){c.nr=nr;for(const m of c.grp.children)lensR(m,nr)} if(!u.turf) continue; grassLod(u.turf,z);
   for(const f of c.falls){ // a sheet of water between the camera and the car is drawn after the glass and the dust, otherwise before them
     const d=f.userData, s=p=>Math.sign(p.x-d.x-d.t*clamp(p.z-d.z,-6,6)); f.renderOrder=s(cam.position)!=s(car.p)?8.5:2; }
-  for(const q of u.cells){const n=Math.abs(q.z-z)-6; for(const m of q.l){m.visible=n<m.userData.D;lens(m,n<9)} }
-    const b=Math.abs((k+.5)*CH-z)<CH/2+6; for(const m of u.small) lens(m,b); } }
+  }
+  poolStep(); }
 const rayGeo=new THREE.PlaneGeometry(1,2);
 const near=[];                    // rocks close to the car, refreshed every frame
 function gatherRocks(x,z){ near.length=0; const c=Math.floor(z/CH); for(let i=c-1;i<=c+1;i++){const k=chunks.get(i); if(k) for(const o of k.rocks) if(Math.abs(o.x-x)<6&&Math.abs(o.z-z)<6) near.push(o);} }
@@ -2609,12 +2647,12 @@ function frame(now){
   if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
     if(n<7) return; ready=true; shadeAll(); cabWarm(); SPECS.forEach((s,i)=>bodyOf(i)); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
-  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:2.5); mirrorStep(); R.render(scene,cam);
+  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
   // adaptive resolution
-  if(raw<.2){slow=lerp(slow||raw,raw,.04); if(++frames>90){ if(slow>.0235&&dpr>.8){dpr=Math.max(.8,dpr*.85);size();frames=0} } }
+  if(raw<.2){slow=lerp(slow||raw,raw,.04); if(++frames>90){ const least=slow>.0235?.8:1; if(slow>.0195&&dpr>least){dpr=Math.max(least,dpr*.87);size();frames=0} } }
 }
 document.addEventListener('visibilitychange',()=>{if(au?.on)document.hidden?au.A.suspend():au.A.resume()});
-window.buggy={swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
+window.buggy={pools,swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }
