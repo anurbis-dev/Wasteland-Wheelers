@@ -41,6 +41,7 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
       #include <colorspace_fragment>
     }`})); m.renderOrder=6.45;m.frustumCulled=false;scene.add(m);return m})();
 const _bm=new THREE.Matrix4(), frac=v=>v-Math.floor(v);
-function beamStep(on){ const k=GV.beam*GV.head,h=spec.heads[0]; beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
-  beamU.uBG.value=-h[1]+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
+function beamStep(on){ const h=spec.heads[0]; loc(_a,0,h[1]-COMY,h[2]); // the beam in the air ends at the water, and there is none from a lamp under it
+  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
+  beamU.uBG.value=Math.max(-h[1],Math.min(wet,0))+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
   const c=motes.position.copy(car.p).addScaledVector(fw,8.2); c.y+=.3; beamU.uMC.value.set(frac(c.x/MOX),frac(c.y/MOY),frac(c.z/MOX)); beamU.uMO.value.copy(c).sub(car.p); }

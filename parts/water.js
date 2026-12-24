@@ -1,13 +1,26 @@
 /* ================= waves =================
    A small wave simulation in a window that travels with the car: a wrapping grid tied to the world. Wheels push the water
    down and aside, falling drops make rings, shallow shores swallow the waves. The water shader reads height and foam. */
-const WCL=.25, wv={h:new Float32Array(WN*WN),v:new Float32Array(WN*WN),f:new Float32Array(WN*WN),m:new Float32Array(WN*WN),x:1e9,z:1e9,acc:0,e:0,on:false};
+const WCL=.25, wv={h:new Float32Array(WN*WN),v:new Float32Array(WN*WN),f:new Float32Array(WN*WN),m:new Float32Array(WN*WN),gx:new Float32Array(WN*WN),gz:new Float32Array(WN*WN),f2:new Float32Array(WN*WN),ge:0,x:1e9,z:1e9,acc:0,e:0,on:false};
 const wW=k=>((k%WN)+WN)%WN, wL=new Int32Array(WN).map((_,i)=>wW(i-1)), wR=new Int32Array(WN).map((_,i)=>wW(i+1));
-function wCell(i,j,wl){ const k=wW(j)*WN+wW(i),x=i*WCL,z=j*WCL; wv.h[k]=wv.v[k]=wv.f[k]=0; if(wl===undefined) wl=waterLevel(z); wv.m[k]=wl<-1e8?-1:wl-groundNear(x,z); }
+function wCell(i,j,wl){ const k=wW(j)*WN+wW(i),x=i*WCL,z=j*WCL; wv.h[k]=wv.v[k]=wv.f[k]=wv.gx[k]=wv.gz[k]=0; if(wl===undefined) wl=waterLevel(z); wv.m[k]=wl<-1e8?-1:wl-groundNear(x,z); }
 // push the surface: radius, height change (negative presses it down), foam
 function stamp(x,z,R,a,fo=0){ if(!wv.on) return; const H=WN/2-2,i0=Math.max(Math.ceil((x-R)/WCL),wv.x-H),i1=Math.min(Math.floor((x+R)/WCL),wv.x+H),j0=Math.max(Math.ceil((z-R)/WCL),wv.z-H),j1=Math.min(Math.floor((z+R)/WCL),wv.z+H);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){ const u=((i*WCL-x)**2+(j*WCL-z)**2)/(R*R); if(u>=1) continue; const k=wW(j)*WN+wW(i),q=(1-u)**2; if(wv.m[k]<=0) continue; wv.h[k]+=a*q; if(fo) wv.f[k]=Math.min(1.2,wv.f[k]+fo*q); } if(i1>=i0&&j1>=j0) wv.e=1; }
-function waveSim(){ const{h,v,f,m}=wv; let e=0;
+// a current on the surface, m/s: away from the point at speed a, plus a stream (sx,sz). It only carries foam
+function current(x,z,R,a,sx,sz,q){ if(!wv.on) return; const H=WN/2-2,n=Math.ceil(R/WCL),ci=Math.round(x/WCL),cj=Math.round(z/WCL);
+  for(let j=Math.max(cj-n,wv.z-H);j<=Math.min(cj+n,wv.z+H);j++)for(let i=Math.max(ci-n,wv.x-H);i<=Math.min(ci+n,wv.x+H);i++){ const dx=i*WCL-x,dz=j*WCL-z,r=Math.hypot(dx,dz)/R; if(r>=1) continue; const k=wW(j)*WN+wW(i); if(wv.m[k]<=0) continue;
+    const w=q*(1-r*r),e=a*Math.min(1,r*3)/(r*R+.01); wv.gx[k]+=(dx*e+sx-wv.gx[k])*w; wv.gz[k]+=(dz*e+sz-wv.gz[k])*w; } wv.ge=1; }
+function foamFlow(){ const{f,f2,gx,gz,m}=wv,K=1/60/WCL; let e=0; // foam moves with the current, so it spreads out and thins instead of lying where it was made
+  for(let j=0;j<WN;j++){ const o=j*WN,a=wL[j]*WN,b=wR[j]*WN; for(let i=0;i<WN;i++){ const k=o+i,l=o+wL[i],r=o+wR[i];
+    const u=gx[k]=gx[k]*.955+(gx[l]+gx[r]+gx[a+i]+gx[b+i])*.0085,w=gz[k]=gz[k]*.955+(gz[l]+gz[r]+gz[a+i]+gz[b+i])*.0085,q=Math.abs(u)+Math.abs(w); if(q>e)e=q;
+    if(q<.02||m[k]<=0){ f2[k]=f[k]; continue } const x=i-u*K,z=j-w*K,x0=Math.floor(x),z0=Math.floor(z),s=x-x0,t=z-z0,A=wW(z0)*WN,B=wW(z0+1)*WN,X=wW(x0),Y=wW(x0+1);
+    f2[k]=((f[A+X]*(1-s)+f[A+Y]*s)*(1-t)+(f[B+X]*(1-s)+f[B+Y]*s)*t)*(.994-Math.max(0,gx[r]-gx[l]+gz[b+i]-gz[a+i])*K*.28); } }
+  wv.f=f2; wv.f2=f; wv.ge=e; }
+/* A car standing in the water is never quite still: it rocks (step() pushes it with the same phase) and sends out one ring after another */
+function hullWaves(dt){ const k=car.afloat||0; if(k<.03) return; const t=car.bob,L=spec.half[1],hw=spec.half[0],A=dt*k*2.7*(1+.5*(car.churn||0));
+  for(const u of[-1,1]) for(const q of[-.75,0,.75]){ const x=car.p.x+lf.x*u*hw+fw.x*q*L,z=car.p.z+lf.z*u*hw+fw.z*q*L; stamp(x,z,.95,A*(.40*Math.cos(t*4.3)+.20*Math.cos(t*6.7+q)+u*.22*Math.cos(t*3.1)-q*.22*Math.cos(t*2.5+1)),A*.05); } }
+function waveSim(){ if(wv.ge>.02) foamFlow(); const{h,v,f,m}=wv; let e=0;
   for(let j=0;j<WN;j++){ const o=j*WN,a=wL[j]*WN,b=wR[j]*WN; for(let i=0;i<WN;i++){ const k=o+i,l=o+wL[i],r=o+wR[i],d=m[k]; if(d<=-.12){v[k]=0;continue}
       v[k]=(v[k]+(h[l]+h[r]+h[a+i]+h[b+i]-4*h[k])*(d>.9?.05:.022+.031*Math.max(0,d)))*(d>.10?.992:.93); f[k]=f[k]*.982+(f[l]+f[r]+f[a+i]+f[b+i])*.0028; } }
   const H=WN/2; for(let j=0;j<WN;j++){ const dj=Math.abs(wW(j-wv.z+H)-H); for(let i=0;i<WN;i++){ const k=j*WN+i; let q=h[k]+v[k]; if(m[k]<=-.12) q=0; else{ q*=m[k]>.06?.9985:.94; if(H-Math.max(dj,Math.abs(wW(i-wv.x+H)-H))<7){q*=.86;v[k]*=.86} } h[k]=q=q>.45?.45:q<-.45?-.45:q; q=Math.abs(q)+f[k]*.2; if(q>e)e=q; } }
@@ -18,9 +31,9 @@ function waveStep(dt){ const cz=Math.round(car.p.z/WCL),cx=Math.round(car.p.x/WC
   const row=j=>{const wl=waterLevel(j*WCL);for(let i=-H;i<H;i++)wCell(wv.x+i,j,wl)}, col=i=>{for(let j=-H;j<H;j++)wCell(i,wv.z+j)};
   while(wv.z<cz){wv.z++;row(wv.z+H-1)} while(wv.z>cz){wv.z--;row(wv.z-H)} while(wv.x<cx){wv.x++;col(wv.x+H-1)} while(wv.x>cx){wv.x--;col(wv.x-H)}
   // each wheel carries a hollow: filling the old one and pressing the new one leaves the wake behind
-  const sp=Math.hypot(car.v.x,car.v.z); for(const w of car.wheels){ const q=w.wp,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,a=w.wet>.02?Math.min(.27,w.wet*.55)*(.35+.65*Math.min(1,sp/12)):0,R=.42+w.r*.5;
-    if(q) stamp(q.x,q.z,R,q.a); if(a){ stamp(x,z,R,-a,dt*(sp*.42+Math.min(2,w.slip)*5)); const s=Math.sign(w.x)*(w.r+.35); stamp(x+lf.x*s,z+lf.z*s,.6,a*dt*sp*.55); w.wp={x,z,a} } else w.wp=null; }
-  wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
+  const sp=Math.hypot(car.v.x,car.v.z); for(const w of car.wheels){ const q=w.wp,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,a=w.wet>.02?Math.min(.36,w.wet*.72)*(.35+.65*Math.min(1,sp/12)):0,R=.42+w.r*.5;
+    if(q) stamp(q.x,q.z,R,q.a); if(a){ stamp(x,z,R,-a,dt*(sp*.42+Math.min(2,w.slip)*3)); const sv=w.om*w.r-car.v.dot(fw),P=Math.min(1.3,Math.abs(sv)/9)*Math.min(1,w.wet/.2); if(P>.04){ const j=(Math.random()-.5)*2.4*P,b=-Math.sign(sv)*2.6*P; current(x,z,1.5+1.5*P,.6+2.6*P,fw.x*b+lf.x*j,fw.z*b+lf.z*j,Math.min(1,dt*9)); stamp(x+(Math.random()-.5)*1.6,z+(Math.random()-.5)*1.6,.7,(Math.random()-.5)*dt*4*P,dt*2.2*P); } const s=Math.sign(w.x)*(w.r+.35); stamp(x+lf.x*s,z+lf.z*s,.6,a*dt*sp*.55); w.wp={x,z,a} } else w.wp=null; }
+  hullWaves(dt); wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
   if(ran){ const T=THREE.DataUtils.toHalfFloat; for(let k=0;k<WN*WN;k++){hWD[k*2]=T(wv.h[k]);hWD[k*2+1]=T(wv.f[k])} hWT.needsUpdate=true; }
   wU.set(wv.x*WCL,wv.z*WCL,1/(WN*WCL),wv.e>.002?1:0); }
 /* ================= splashes =================
@@ -61,6 +74,8 @@ function wheelWater(w,dt,sp){ const r=Math.random,x=car.p.x+lf.x*w.x+fw.x*w.z,z=
   if(locked(w,sp)){ const d=car.v.x/sp,g=car.v.z/sp; spout(x+d*w.r,y,z+g*w.r,car.v.x*(.85+.35*r())-g*(r()-.5)*4,(1.2+3.6*e)*(.6+.6*r()),car.v.z*(.85+.35*r())+d*(r()-.5)*4,e,(.3+1.6*e)*wetK) }
   const S=(clamp(spin*.11+.42*(w.om>=0?car.thr:input.brake)*Math.min(1,Math.abs(w.om)*w.r/4),0,1.4)+(car.boost?.25:0))*q; w.jet=S; if(S>.06){ // every driven wheel throws a fountain up and back under power, a spinning one much more, with the mud of the bed
     const g=Math.sign(w.om)||1,b=1.5+4*S; spout(x-fw.x*g*w.r*.6,y+.05,z-fw.z*g*w.r*.6,car.v.x*.45-fw.x*g*b,2.4+4.4*S,car.v.z*.45-fw.z*g*b,S,1.9*S*wetK*(NW>4?.8:1));
+    for(let n=S*2.2*wetK;n>0&&r()<n;n--){ const a=r()*6.283,d=w.r*.6+r()*(1+1.8*S),c=Math.cos(a),s=Math.sin(a),X=x+c*d,Z=z+s*d; if(groundAt(X,Z)>wl-.04) continue; // the surface around boils: short drops jump up and leave rings
+      puff(X,y,Z,car.v.x*.3+c*(.5+r()*1.6),.9+r()*(1.2+1.6*S),car.v.z*.3+s*(.5+r()*1.6),.16+r()*.30,1,.45+r()*.4,r()<.8?6:7); if(r()<.4) stamp(X,Z,.45,-.07*Math.min(1,S+.3),.22); }
     if(r()<S*.8*wetK) puff(x-fw.x*g*.3,y,z-fw.z*g*.3,car.v.x*.4-fw.x*g*b*r()+(r()-.5)*2,2+4*S*r(),car.v.z*.4-fw.z*g*b*r()+(r()-.5)*2,.16+r()*.3,1,1.6,9); if(r()<S*.16) puff(x,y,z,car.v.x*.4-fw.x*g*b+(r()-.5)*2,2.5+3*r(),car.v.z*.4-fw.z*g*b+(r()-.5)*2,.3+r()*.4,1,2.4,8); } }
 // a wheel that slides without turning (handbrake or locked by the brake) ploughs: everything flies ahead of it, not behind
 const locked=(w,sp)=>sp>2.5&&((input.hand>0&&!w.front)||Math.abs(w.om)*w.r<sp*.35);

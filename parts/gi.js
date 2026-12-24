@@ -46,11 +46,19 @@ const flM=new THREE.Mesh(flG,new THREE.ShaderMaterial({transparent:true,depthWri
   vertexShader:`attribute vec3 cl;attribute vec2 sz,q;varying vec2 v;varying vec3 k;void main(){v=q;k=cl;vec4 p=projectionMatrix*vec4(position,1.);p.xy+=q*sz*p.w;gl_Position=sz.x>0.?p:vec4(2.,2.,2.,1.);}`,
   fragmentShader:`varying vec2 v;varying vec3 k;void main(){float x=abs(v.x),y=v.y*v.y,t=1.-x;float a=t*t*t*exp(-y*(30.+90.*x))*.55+t*t*exp(-y*900.)*.8+exp(-(v.x*v.x*420.+y*9.))*.30;gl_FragColor=vec4(k*a,1.);}`}));
 flM.frustumCulled=false;flM.renderOrder=9;scene.add(flM);
-function flares(dt,on,br){ let n=0; const asp=cam.aspect, put=(w,r,g,b,k)=>{ // w: view-space position
+function flares(dt,on,br){ let n=0,li=0; const asp=cam.aspect, put=(w,r,g,b,k)=>{ // w: view-space position
     const D=Math.max(1,-w.z),ok=w.z<-.2&&k>.01, W=ok?.62*GV.flW*Math.sqrt(k)*clamp(6.5/D,.28,1.25)/Math.max(asp,.62):0, H=ok?.075*Math.sqrt(k)*clamp(7/D,.35,1.3):0, q=1-.25/D;
     for(let i=0;i<4;i++){flP.set([w.x*q,w.y*q,w.z*q],(n*4+i)*3);flC.set([r*k,g*k,b*k],(n*4+i)*3);flW.set([W,H],(n*4+i)*2)} n++; };
-  const lamp=(p,dir,r,g,b,k)=>{ for(const s of[1,-1]){ _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); _b.subVectors(cam.position,_a).normalize(); const c=_b.dot(fw)*dir; put(_a.applyMatrix4(cam.matrixWorldInverse),r,g,b,k*(p[3]??1)*sstep(.05,.60,c)); if(!p[0]) break; } };
+  const lamp=(p,dir,r,g,b,k)=>{ for(const s of[1,-1]){ const dry=1-sunk[li++]; _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); _b.subVectors(cam.position,_a).normalize(); const c=_b.dot(fw)*dir; put(_a.applyMatrix4(cam.matrixWorldInverse),r,g,b,k*(p[3]??1)*sstep(.05,.60,c)*dry); if(!p[0]) break; } };
   for(const p of spec.tails) lamp(p,-1,1,.055,.02,(tailK*lerp(1.5,.9,dark)+dark*.32+.08)*GV.fl); for(const p of spec.heads) lamp(p,1,.55,.75,1,Math.max(.26,on*.8)*GV.fl);
   for(;n<FLN;) put(_a,0,0,0,0);
   for(const a of['position','cl','sz']) flG.attributes[a].needsUpdate=true; }
+/* Lamps under water: their halo, streaks and beam in the air go out, the water shader draws them instead, bent and blurred by the surface.
+   sunk: how deep each lamp is, 0 dry, 1 under water; tail lamps first, in the same order as flares() */
+const sunk=new Float32Array(FLN);
+function sunkStep(on){ let n=0,i=0; const S=U.uLs.value;
+  for(const[L,glows,e]of[[spec.tails,vis.tails,-(.10+.25*dark+1.1*tailK)*GV.tail],[spec.heads,vis.glows,(.35+1.5*on)*GV.head]]){ let j=0; for(const p of L) for(const s of p[0]?[1,-1]:[1]){
+    _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); const wl=waterLevel(_a.z), h=wl<-1e8?0:wv.on?wv.h[wW(Math.round(_a.z/WCL))*WN+wW(Math.round(_a.x/WCL))]:0, k=wl<-1e8?0:sstep(-.05,.10,wl+h-_a.y);
+    sunk[i++]=k; glows[j++].material.opacity*=1-k; if(k>.01&&n<S.length) S[n++].set(_a.x,_a.y,_a.z,e*k*(p[3]??1)); } }
+  U.uLd.value.set(fw.x,fw.y,fw.z,n); }
 let tailK=0;
