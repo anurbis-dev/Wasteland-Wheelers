@@ -446,7 +446,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -616,6 +616,12 @@ const lodFade=`
    Leaves carry the vector to their stem (w=0): close to the lens and near the middle of the view they fold into the stem. */
 const thick=`
   if(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.){ float tk=pow(length(instanceMatrix[0].xyz)/length(instanceMatrix[2].xyz),5.)-1.; transformed+=stm.xyz*tk; an+=stm.xyz*tk*step(.5,anc.w); }`;
+/* Nothing from outside shows inside the cabin. cabD: metres from a world point to the cabin, a box that narrows upwards (uCb, uCw), negative inside.
+   uCm turns the world into the axes of the body with its lean. Below the sills the tub in cabin.js does the same for everything at once. */
+const cabCut=`uniform mat3 uCm;uniform vec4 uCb,uCw;
+float cabD(vec3 P){ vec3 p=(P-uKp)*uCm; p.y+=uKs.z; float k=clamp((p.y-uCb.z)/(uCb.w-uCb.z),0.,1.);
+  return max(max(abs(p.x)-mix(uCw.x,uCw.y,k),max(p.z-mix(uCw.z,uCw.w,k),uCb.x-p.z)),max(p.y-uCb.w,uCb.y-p.y))-.035; }
+`;
 /* What stands between the lens and the car gets a torn opening. The noise lives in the world, not on the screen: it sits on the leaf
    or the stone itself, so the edge keeps changing as the camera moves. No tint and no rim, the thing itself just ends there.
    The opening is the outline of the car itself: the line of sight through a point has to pass the box around the car (uVb: half sizes with
@@ -625,11 +631,12 @@ const thick=`
    A loose stone (STONECUT) opens only when it really hides the car: it looks about as big as the car from the lens
    and its top reaches the line of sight to the middle of the car.
    A trunk (SOLIDCUT) gets the same opening, but never shows its dark inside through it: its far wall is not drawn near the lens. */
-const cutPars=`uniform vec4 uVb;
+const cutPars=cabCut+`uniform vec4 uVb;
 float tearN(vec3 Q){return textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;}
 `;
 const nearCut=`
   #ifdef NEARCUT
+  if(cabD(vWP)<0.)discard;
   { vec3 Q=vWP,vs=cross(uKu,uKf),vc=cameraPosition-uKp-uKu*uVb.w,vd=Q-cameraPosition; float L=length(vd);
     vec3 a0=vec3(dot(vc,vs),dot(vc,uKu),dot(vc,uKf))/uVb.xyz,b0=vec3(dot(vd,vs),dot(vd,uKu),dot(vd,uKf))/uVb.xyz; // the box becomes a unit ball
     float tc=-dot(a0,b0)/dot(b0,b0),o=(1.-smoothstep(.75,3.1,length(a0+b0*max(tc,0.))))*smoothstep(0.,.5,(tc-1.)*length(b0)),nl=1.-smoothstep(NEARL*.33,NEARL,L);
@@ -699,10 +706,10 @@ const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0)
 const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:U,
   vertexShader:`${waveFn}attribute vec3 dep;attribute vec4 aux;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform float uT;void main(){vD=dep;vA=aux;vec3 p=position;w=(modelMatrix*vec4(p,1.)).xyz;
     p.y+=(sin(w.x*.9+uT*1.3)+sin(w.z*.7-uT*1.1))*.018*clamp(dep.x*2.,0.,1.);vH=waveLow(w.xz)*smoothstep(.0,.16,dep.x);p.y+=vH;w.y+=vH;vec4 m=modelViewMatrix*vec4(p,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${hazeFn}${waveFn}
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${cabCut}${hazeFn}${waveFn}
   vec2 grad(vec2 p){float e=.014,h=texture2D(uN,p).r;return vec2(h-texture2D(uN,p+vec2(e,0.)).r,h-texture2D(uN,p+vec2(0.,e)).r);}
   float web(vec2 p){float a=texture2D(uN,p+vec2(uT*.011,uT*.007)).r,b=texture2D(uN,p*1.13+vec2(.4-uT*.009,uT*.012)).r;return smoothstep(.075,.0,abs(a-b));}
-  void main(){ if(vD.x+vH<-.02)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
+  void main(){ if(vD.x+vH<-.02||cabD(w)<0.)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
     float churn=vD.z*exp(-vD.y*vD.y*.045);
     vec2 g=grad(w.xz*.033+vec2(uT*.010,uT*.006))*1.1+grad(w.zx*.085+vec2(-uT*.016,uT*.013))*.9*(.4+.6*nearK)+grad(w.xz*.27+vec2(uT*.03,-uT*.05))*(.35*nearK+churn*1.6);
     // rings spreading from the falls
@@ -734,9 +741,9 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
 const fallMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:U,
   vertexShader:`attribute vec3 fuv;attribute vec2 ffx;varying vec3 u,w,nn;varying vec2 fx;uniform float uT;void main(){u=fuv;fx=ffx;vec3 p=position;float a=uT*3.+fuv.y*1.4+fuv.x*9.+ffx.y*2.;p.x+=sin(a)*.07;p.z+=cos(a*.83)*.09*(.3+abs(fuv.x-.5));
     nn=normalMatrix*normal;w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uSC,uAC,uSd;uniform float uT,uFd;varying vec3 u,w,nn;varying vec2 fx;
-  ${hazeFn.replace('uSd,','')}
-  void main(){ float X=u.x*u.z*.115+fx.y*.137, sy=u.y; // long fast streaks, finer breakup, falling clumps
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uSC,uAC,uSd;uniform float uT,uFd;varying vec3 u,w,nn;varying vec2 fx;uniform vec3 uKp,uKs;
+  ${cabCut}${hazeFn.replace('uSd,','')}
+  void main(){ if(cabD(w)<0.)discard; float X=u.x*u.z*.115+fx.y*.137, sy=u.y; // long fast streaks, finer breakup, falling clumps
     float a=texture2D(uN,vec2(X*1.9,sy*.016-uT*.20)).r,b=texture2D(uN,vec2(X*4.7+.3,sy*.034-uT*.42)).b,c=texture2D(uN,vec2(X*.8+.6,sy*.045-uT*.36)).r;
     float ed=min(u.x,1.-u.x)*2., tear=smoothstep(.0,.55,ed+(a-.5)*1.1+(b-.5)*.45-fx.x*.1);
     float s=clamp(smoothstep(.36,.68,a*.55+b*.45)*.75+smoothstep(.55,.72,c)*.4+fx.x*.75,0.,1.);
@@ -1539,11 +1546,11 @@ function setCar(i){ carId=(i+SPECS.length)%SPECS.length; if(vis) vis.o.visible=f
    and a full one, built on first use, for the view from the driver's seat, with live screens. All in body coordinates
    (y from the ground, +X is the left side), so the dirt mask knows it is inside. */
 const CAB=[
- {pt:.08,x:.35,eye:[.35,1.545,-.20],seats:[[.35,-.10,.69,1],[-.35,-.10,.69,1]],dash:{y:1.245,z:.66,hw:.76,F:[[0,1.30,1.00],[.58,1.262,.89],[.80,1.17,.84]]},whl:[1.158,.36,.36],con:.085,floor:.605,door:[.845,.70,1.17,.74,-.62],roof:[1.765,-.10],
+ {pt:.08,x:.35,eye:[.35,1.545,-.20],seats:[[.35,-.10,.69,1],[-.35,-.10,.69,1]],dash:{y:1.245,z:.66,hw:.76,F:[[0,1.30,1.00],[.58,1.262,.89],[.80,1.17,.84]]},whl:[1.158,.36,.36],con:.085,floor:.605,foot:.27,door:[.845,.70,1.17,.74,-.62],roof:[1.765,-.10],
   c:{a:0xc9793f,led:0xffa24a,cl:0x2e2a27,le:0x5a3a26,pl:0x1b1c1f,mi:0x34363b,sh:0x8a5a3a},ui:['#ffb066','#ff6a2a']},
- {pt:.13,x:.28,eye:[.28,1.46,-.21],seats:[[.28,-.10,.61,.90],[-.28,-.10,.61,.90]],dash:{y:1.115,z:.44,hw:.52,F:[[0,1.17,.72],[.40,1.14,.67],[.56,1.03,.62]]},whl:[1.058,.20,.32],con:.055,floor:.505,door:[.60,.56,.98,.50,-.42],roof:null,
+ {pt:.13,x:.28,eye:[.28,1.46,-.21],seats:[[.28,-.10,.61,.90],[-.28,-.10,.61,.90]],dash:{y:1.115,z:.44,hw:.52,F:[[0,1.17,.72],[.40,1.14,.67],[.56,1.03,.62]]},whl:[1.058,.20,.32],con:.055,floor:.505,foot:.2,door:[.60,.56,.98,.50,-.42],roof:null,
   c:{a:0xb9d62e,led:0xc6ff3d,cl:0x24272b,le:0x33383e,pl:0x17191c,mi:0x2d3136,sh:0x9ab524},ui:['#d2ff5a','#7ee000']},
- {pt:.12,x:.40,eye:[.40,2.045,1.13],seats:[[.40,1.26,1.20,1],[-.40,1.26,1.20,1]],dash:{y:1.665,z:1.84,hw:.90,F:[[0,1.712,2.19],[.72,1.675,2.09],[.98,1.57,1.90]]},whl:[1.582,1.62,.50],con:.13,floor:1.03,door:[.985,1.08,1.56,1.80,.66],roof:[2.33,1.20],
+ {pt:.12,x:.40,eye:[.40,2.045,1.13],seats:[[.40,1.26,1.20,1],[-.40,1.26,1.20,1]],dash:{y:1.665,z:1.84,hw:.90,F:[[0,1.712,2.19],[.72,1.675,2.09],[.98,1.57,1.90]]},whl:[1.582,1.62,.50],con:.13,floor:1.03,foot:.27,door:[.985,1.08,1.56,1.80,.66],roof:[2.33,1.20],
   c:{a:0xe8742a,led:0x4fe3ff,cl:0x2b3338,le:0x44606a,pl:0x1a1d20,mi:0x353b40,sh:0x2f7f96},ui:['#7feaff','#ff8a3a']}];
 const trim=std({metalness:.25,roughness:.50},4), steel=std({metalness:.9,roughness:.30},4), ledM=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false,fog:false,side:THREE.DoubleSide});
 /* a frame that faces the driver: x to the driver's right, y up, z towards the eyes */
@@ -1685,7 +1692,7 @@ function wheelHi(i,C){ const c=C.c,M=wheelOf(C).M, F={hide:new Fine,sued:new Fin
   for(const s of[1,-1]){ const a=V(s*.040,.006,-.078),b=V(s*.128,.020-(s>0?.004:0),-.070),d=b.clone().sub(a),l=d.length(),q=new THREE.Quaternion().setFromUnitVectors(UP,d.normalize()),mid=(t)=>a.clone().addScaledVector(d,l*t); S.pls.add(new THREE.CylinderGeometry(.0042,.0055,l,12),0x26282d,new THREE.Matrix4().compose(mid(.5),q,V(1,1,1))); S.pls.add(new THREE.CapsuleGeometry(.0072,.022,4,12),0x202226,new THREE.Matrix4().compose(mid(.92),q,V(1,1,1))); S.met.add(new THREE.CylinderGeometry(.0076,.0076,.0024,16),TI,new THREE.Matrix4().compose(mid(.76),q,V(1,1,1))); }
   // meshes
   const W=wheelMats(),h=new THREE.Group(),fix=new THREE.Group(),mesh=(G,m,o,sh)=>{if(!G.p.length)return;const q=new THREE.Mesh(G.geo(M),m);q.receiveShadow=sh;q.castShadow=false;o.add(q);return q}; for(const k in F)mesh(F[k],W[k],h,true); for(const k in S)mesh(S[k],W[k],fix,true); mesh(E,ledM,h,false);
-  const dm=mesh(D,new THREE.MeshBasicMaterial({map:legT(),vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),h,false); dm.renderOrder=1;
+  const dm=mesh(D,new THREE.MeshBasicMaterial({map:legT(),vertexColors:true,blending:THREE.CustomBlending,depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),h,false); dm.renderOrder=.02; // blended, but drawn with the opaque parts: before the lid of the tub
   h.add(new THREE.Mesh(new THREE.PlaneGeometry(.112*scr[1],.064*scr[1]).applyMatrix4(at3(0,scr[0],scr[2]).premultiply(M)),new THREE.MeshBasicMaterial({map:cabTex[2],toneMapped:false,fog:false})));
   const led=new THREE.InstancedMesh(new THREE.PlaneGeometry(ledW*.62,.0046),new THREE.MeshBasicMaterial({toneMapped:false,fog:false}),LEDN); for(let k=0;k<LEDN;k++){led.setMatrixAt(k,at3((k-(LEDN-1)/2)*ledW,ledY,ledZ+.0004).premultiply(M));led.setColorAt(k,_col.set(0x1a1c20))} led.frustumCulled=false; h.add(led);
   h.matrixAutoUpdate=false; h.userData={M,I:M.clone().invert(),led,ui:[c.led,A]}; return[h,fix] }
@@ -1693,6 +1700,16 @@ function wheelHi(i,C){ const c=C.c,M=wheelOf(C).M, F={hide:new Fine,sued:new Fin
 function shiftLights(h,r){ const L=h.userData.led,on=clamp((r-.42)/.62,0,1)*LEDN,hot=r>1.03&&Math.sin(performance.now()*.03)>0; for(let k=0;k<LEDN;k++) L.setColorAt(k,_col.set(r>1.03?(hot?0x5fb8ff:0x14161a):k<on?(k<5?0x3dff6a:k<8?0xffc233:0xff3420):0x1c1e22)); L.instanceColor.needsUpdate=true }
 /* the dashboard: padded top, a light line, a bright inlay, knee panel, tunnel between the seats; the full one adds all the rest */
 const inv3=new THREE.Matrix4();
+/* The tub: the floor, bulkhead and side walls of a cabin in one closed piece up to the sills, the same for every view. Its mouth is covered by a lid that is drawn into the depth
+   buffer only, after the car (renderOrder 0) and before the world (.1 and up): water, ground, stones, plants and dust below the sills fail the depth test,
+   the cabin is already there. So opaque parts of a cabin must keep renderOrder under .05. Above the sills cabD in sky.js cuts.
+   The floor follows the doors, the dashboard and the footwell (foot: its depth ahead of the dashboard) and ends at back. hi: half outline [x, z] at the sills
+   from the front to the back, it stays inside the skin of the body. */
+const TUB=[{y:1.22,back:-.84,hi:[[.74,.965],[.87,.80],[.93,-1.0]]},{y:1.0,back:-.56,hi:[[.58,.64],[.74,-.20],[.75,-.56]]},{y:1.6,back:.60,hi:[[.85,2.10],[1.0,1.90],[1.10,.60]]}];
+const lidM=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,fog:false});
+function tubOf(i,o){ const{y,back,hi}=TUB[i],{floor:f,foot,door:[dx],dash:D}=CAB[i],lo=[[D.hw*.97,D.z+foot],[dx,D.z],[dx,back]],at_=(L,h)=>[[0,h,L[0][1]],...L.map(([x,z])=>[x,h,z]),[0,h,L[2][1]]],A=at_(lo,f),B=at_(hi,y),g=new Geo,l=new Geo;
+  g.poly(0x131416,A); for(let k=0;k<4;k++) g.poly(0x17181b,[A[k],A[k+1],B[k+1],B[k]]); l.poly(0,B);
+  const t=new THREE.Mesh(g.geo(),trim),q=new THREE.Mesh(l.geo(),lidM); t.receiveShadow=true; q.renderOrder=.05; o.add(t,q); return{tub:t,lid:q} }
 function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=new Geo,o=new THREE.Group(),{y,z,hw,F}=D,x=C.x,E=C.eye,fl=C.floor;
   const R0=[0,y,z],R1=[hw*.62,y-.004,z+.015],R2=[hw,y-.045,z+.07], dn=(p,a,b)=>[p[0],p[1]-a,p[2]+b], L=[R0,R1,R2], A=L.map(p=>dn(p,.030,-.012)),B=L.map(p=>dn(p,.040,-.004)),G=L.map(p=>dn(p,.105,.030)),K=L.map(p=>dn(p,.118,.050)),N=L.map(p=>[p[0]*.97,Math.max(fl+.22,p[1]-.30),p[2]+.17]);
   for(let j=0;j<2;j++){ g.poly(c.pl,[F[j],F[j+1],L[j+1],L[j]]).poly(c.pl,[L[j],L[j+1],A[j+1],A[j]]); e.poly(c.led,[A[j],A[j+1],B[j+1],B[j]]); g.poly(c.mi,[B[j],B[j+1],G[j+1],G[j]]); m.poly(c.a,[G[j],G[j+1],K[j+1],K[j]]); g.poly(c.pl,[K[j],K[j+1],N[j+1],N[j]]); } g.poly(c.pl,[F[2],R2,N[2],[hw*.97,N[2][1],F[2][2]]]);
@@ -1702,7 +1719,7 @@ function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=ne
   const scr=(M,w,h,tex)=>{ const q=new THREE.PlaneGeometry(w,h).applyMatrix4(new THREE.Matrix4().makeTranslation(0,0,.0015).premultiply(M)),a=new THREE.Mesh(q,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,fog:false})); o.add(a); return a };
   // tunnel with the selector
   const zs=C.seats[0][1]-.18,ty=C.seats[0][2]+.10; g.prism(c.mi,[[z+.10,y-.20],[z-.02,y-.17],[z-.14,ty+.08],[z-.24,ty+.05],[zs,ty+.05],[zs,fl],[z+.10,fl]],0,C.con); m.poly(c.a,[[C.con+.002,ty+.040,z-.22],[C.con+.002,ty+.052,z-.22],[C.con+.002,ty+.052,zs],[C.con+.002,ty+.040,zs]]);
-  { const dx=C.door[0],zb=C.door[4],zw=z+(i==1?.20:.27); g.poly(0x131416,[[0,fl,zb],[dx,fl,zb],[dx,fl,z],[hw*.97,fl,zw],[0,fl,zw]]).poly(0x17181b,[[0,fl,zw],[hw*.97,fl,zw],[hw*.97,y-.10,zw-.02],[0,y-.10,zw-.02]]).poly(0x17181b,[[dx,fl,z],[hw*.97,fl,zw],[hw*.97,y-.10,zw-.02],[dx,y-.10,z]]); // floor, bulkhead, kick panels
+  { const zb=C.door[4],zw=z+C.foot; // the floor and the walls are the tub, see tubOf
     for(const s of C.seats) if(s[1]>zb) g.box(0x24262a,s[0],fl+.012,s[1]+.62>zw?z:s[1]+.58,.40,.012,.26); }
   if(!full){ scr(M1,W1,H1,staticTex(i,0)); scr(M2,W2,H2,staticTex(i,1)); }
   else {
@@ -1728,7 +1745,7 @@ function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=ne
   }
   for(const[G_,M_]of[[g,trim],[m,steel],[e,ledM]]) if(G_.p.length){ const q=new THREE.Mesh(G_.geo(),M_); q.receiveShadow=M_!=ledM; o.add(q); } return o; }
 /* what every view shows: seats and the wheel */
-function furnish(i,o){ const C=CAB[i],b={i,o,a:9,mir:mirrorsOf(i,o)}, seats=(h,full,k)=>{ const g=new Soft,m=new Geo; for(const s of full?[C.seats[k]]:C.seats) bucket(g,m,s,C.c,full); for(const[G_,M_]of[[g,cloth2],[m,steel]]){const q=new THREE.Mesh(G_.geo(),M_);q.castShadow=G_==g;q.receiveShadow=true;h.add(q)} };
+function furnish(i,o){ const C=CAB[i],b={i,o,a:9,mir:mirrorsOf(i,o),...tubOf(i,o)}, seats=(h,full,k)=>{ const g=new Soft,m=new Geo; for(const s of full?[C.seats[k]]:C.seats) bucket(g,m,s,C.c,full); for(const[G_,M_]of[[g,cloth2],[m,steel]]){const q=new THREE.Mesh(G_.geo(),M_);q.castShadow=G_==g;q.receiveShadow=true;h.add(q)} };
   const wh=()=>{ const w=wheelOf(C),h=new THREE.Group(); h.matrixAutoUpdate=false; for(const[G_,M_]of[[w.g,trim],[w.m,steel],[w.e,ledM]]) if(G_.p.length){const q=new THREE.Mesh(G_.geo(),M_);q.receiveShadow=M_!=ledM;h.add(q)}
     h.userData={M:w.M,I:w.M.clone().invert()}; return h };
   b.lo=cabinOf(i,false); seats(b.lo,false); b.lo.add(b.wl=wh()); o.add(b.lo); b.full=()=>{ if(!b.hi){ b.hi=cabinOf(i,true); b.sg=[0,1].map(k=>{const g=new THREE.Group();b.hi.add(g);seats(g,true,k);return g}); { const[h,fix]=wheelHi(i,C); b.wh=h; b.hi.add(h,fix); } o.add(b.hi) } return b.hi }; return b; }
@@ -2047,7 +2064,7 @@ function heightStep(){ const cx=Math.round(cam.position.x/HMC),cz=Math.round(cam
   const L=HMN*HMC; hm.u.set(org.x/L-Math.floor(org.x/L)+.5/HMN,org.z/L-Math.floor(org.z/L)+.5/HMN,1/L,L*.46); if(ch) hT.needsUpdate=true; }
 const windV=V(-3,0,-8); U.uWv={value:windV}; U.uAt={value:atlas};
 // q: size, opacity, own random number, kind; r: spin angle, atlas cell, age 0..1
-const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uH:{value:800},uNr:{value:new THREE.Vector2(1.8,5)}},
+const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uOg:{value:org},uH:{value:800},uNr:{value:new THREE.Vector2(1.8,5)}},
   vertexShader:`${giVert}attribute vec4 q,r;attribute vec3 kc,at,ve;varying vec2 pc;varying vec3 vw,vC;varying float vS,vR;uniform float uH,uT;uniform vec3 uTp,uHd,uWv;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca;varying vec3 w;varying float tl;varying vec3 vV;void main(){v=q;vr=r;vk=kc;giAt((modelMatrix*vec4(at,1.)).xyz);vec4 m=modelViewMatrix*vec4(at,1.);{vec3 l=uTp-m.xyz;float d=length(l);tl=smoothstep(-.2,.6,dot(l/d,uHd))/(1.+d*d*.18);}w=m.xyz*mat3(viewMatrix);gl_Position=projectionMatrix*m;
     cs=vec2(cos(r.x),sin(r.x)); float a=0.; bool wd=abs(q.w-5.)<.5; if(wd){vec4 e=projectionMatrix*(m+viewMatrix*vec4(uWv*.05,0.));vec2 d=(e.xy/e.w-gl_Position.xy/gl_Position.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);a=clamp(atan(d.y,abs(d.x)+1e-4)*sign(d.x)*-1.,-.22,.22)+(q.z-.5)*.10;} ca=vec2(cos(a),sin(a));
     float br=1.+(q.w<.5||wd?.09:0.)*sin(uT*(1.3+2.9*q.z)+q.z*47.);
@@ -2055,7 +2072,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
       vec3 e=mat3(viewMatrix)*ve;float l=length(e.xy),s=1.+min(l*(q.w<6.5?.10:.055),1.1);vec2 d=l>.01?e.xy/l:vec2(1.,0.);k=d*k.x*s+vec2(-d.y,d.x)*k.y/sqrt(s);}
     if(q.w<.5||wd){ // square clouds, but their centre sinks under the ground as they grow, so only a low top rolls over it; seen from above it stays in place
       float up=abs(normalize(cameraPosition-(modelMatrix*vec4(at,1.)).xyz).y); dn=max(0.,(q.w<.5?.35*vS-.62-.055*vS:.27*vS-.95))*(1.-up*up); m.xyz-=dn*viewMatrix[1].xyz; } vV=m.xyz+vec3(k,0.);gl_Position=projectionMatrix*vec4(vV,1.); vw=at-vec3(0.,dn,0.)+vec3(k,0.)*mat3(viewMatrix); vC=cameraPosition-(modelMatrix*vec4(at,1.)).xyz;if(q.y<=.002||length(vC)<vS*.10)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;${hazeFn}
+  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
   float soft(float h){ if(length(vC.xz)>uHO.w)return 1.; float g=texture2D(uHT,vw.xz*uHO.z+uHO.xy).r; return smoothstep(0.,h,vw.y-g); }
   // light a cloud scatters inside the headlight cone: strong near the car, soft at the rim, brighter when looking into the lamps
   float inBeam(){ vec3 L=vV-uHp;float d=length(L);L/=d;float c=dot(L,uHd);return uHi*(smoothstep(.80,.97,c)+.10*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
@@ -2084,6 +2101,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
    else if(kd>7.5){ a*=smoothstep(.5,1.6,L); k=pow(t.rgb,vec3(2.2))*1.25*lt; }
    else { a*=smoothstep(.5,1.8,L); k=mix(pow(t.rgb,vec3(2.2))*2.2,vk*(.7+.5*t.r),.45)*lt; }
    { float q=L*uFd; k=mix(k,hazeCol(w/L),1.-exp(-q*q)); }
+   a*=smoothstep(-.03,.05,cabD(vw+uOg)); // clouds and drops end at the cabin
    gl_FragColor=vec4(k,a);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
@@ -2581,7 +2599,7 @@ function leanStep(dt){ if(!(dt>.002)) return; const vf=car.v.dot(fw), a=clamp((v
   const to=clamp(-lean.f*.0064*spec.dive,-.085,.085), h=Math.min(dt,.034)/2; for(let i=0;i<2;i++){ lean.v+=(62*(to-lean.a)-6.6*lean.v)*h; lean.a+=lean.v*h; }
   const sd=clamp(car.w.dot(up)*vf,-14,14)*on; lean.g=damp(lean.g,sd,9,dt); const tb=clamp(lean.g*.0088*spec.dive,-.10,.10); for(let i=0;i<2;i++){ lean.u+=(58*(tb-lean.b)-6.8*lean.u)*h; lean.b+=lean.u*h; } }
 function pose(dt){
-  leanStep(dt); carG.position.copy(car.p); carG.quaternion.copy(car.q).multiply(_q.setFromAxisAngle(AX,lean.a)).multiply(_q.setFromAxisAngle(AZ,lean.b)); cabinStep(dt);
+  leanStep(dt); carG.position.copy(car.p); carG.quaternion.copy(car.q).multiply(_q.setFromAxisAngle(AX,lean.a)).multiply(_q.setFromAxisAngle(AZ,lean.b)); U.uCm.value.setFromMatrix4(_m.makeRotationFromQuaternion(carG.quaternion)); cabinStep(dt);
   car.wheels.forEach((w,i)=>{ // squash of the tyre: from the load, a little springy; the hub comes down by as much, less what the physics already let it sink
     const sT=w.con?clamp(Math.max(w.pen,w.r*.052*(1-.25*sstep(6,26,Math.abs(w.om)*w.r))*Math.pow(w.fn/(3188*w.q),.7)),0,w.r*.16):0; if(!(w.sq>=0)) w.sq=0; w.sq+=(sT-w.sq)*(1-Math.exp(-dt*(w.con?20:14)));
     const sd=Math.sign(w.x),f=w.front,y=w.s-Math.max(0,w.sq-(w.con?w.pen:0))+w.z*lean.a-w.x*lean.b,z=w.z,yo=w.s0+.18,wx=Math.abs(w.x),ws=spec.wheels[i>>1][3],k=w.r/.56,b=i*LINKS;

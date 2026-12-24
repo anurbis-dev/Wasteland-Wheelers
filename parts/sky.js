@@ -24,7 +24,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -194,6 +194,12 @@ const lodFade=`
    Leaves carry the vector to their stem (w=0): close to the lens and near the middle of the view they fold into the stem. */
 const thick=`
   if(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.){ float tk=pow(length(instanceMatrix[0].xyz)/length(instanceMatrix[2].xyz),5.)-1.; transformed+=stm.xyz*tk; an+=stm.xyz*tk*step(.5,anc.w); }`;
+/* Nothing from outside shows inside the cabin. cabD: metres from a world point to the cabin, a box that narrows upwards (uCb, uCw), negative inside.
+   uCm turns the world into the axes of the body with its lean. Below the sills the tub in cabin.js does the same for everything at once. */
+const cabCut=`uniform mat3 uCm;uniform vec4 uCb,uCw;
+float cabD(vec3 P){ vec3 p=(P-uKp)*uCm; p.y+=uKs.z; float k=clamp((p.y-uCb.z)/(uCb.w-uCb.z),0.,1.);
+  return max(max(abs(p.x)-mix(uCw.x,uCw.y,k),max(p.z-mix(uCw.z,uCw.w,k),uCb.x-p.z)),max(p.y-uCb.w,uCb.y-p.y))-.035; }
+`;
 /* What stands between the lens and the car gets a torn opening. The noise lives in the world, not on the screen: it sits on the leaf
    or the stone itself, so the edge keeps changing as the camera moves. No tint and no rim, the thing itself just ends there.
    The opening is the outline of the car itself: the line of sight through a point has to pass the box around the car (uVb: half sizes with
@@ -203,11 +209,12 @@ const thick=`
    A loose stone (STONECUT) opens only when it really hides the car: it looks about as big as the car from the lens
    and its top reaches the line of sight to the middle of the car.
    A trunk (SOLIDCUT) gets the same opening, but never shows its dark inside through it: its far wall is not drawn near the lens. */
-const cutPars=`uniform vec4 uVb;
+const cutPars=cabCut+`uniform vec4 uVb;
 float tearN(vec3 Q){return textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;}
 `;
 const nearCut=`
   #ifdef NEARCUT
+  if(cabD(vWP)<0.)discard;
   { vec3 Q=vWP,vs=cross(uKu,uKf),vc=cameraPosition-uKp-uKu*uVb.w,vd=Q-cameraPosition; float L=length(vd);
     vec3 a0=vec3(dot(vc,vs),dot(vc,uKu),dot(vc,uKf))/uVb.xyz,b0=vec3(dot(vd,vs),dot(vd,uKu),dot(vd,uKf))/uVb.xyz; // the box becomes a unit ball
     float tc=-dot(a0,b0)/dot(b0,b0),o=(1.-smoothstep(.75,3.1,length(a0+b0*max(tc,0.))))*smoothstep(0.,.5,(tc-1.)*length(b0)),nl=1.-smoothstep(NEARL*.33,NEARL,L);
@@ -277,10 +284,10 @@ const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0)
 const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:U,
   vertexShader:`${waveFn}attribute vec3 dep;attribute vec4 aux;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform float uT;void main(){vD=dep;vA=aux;vec3 p=position;w=(modelMatrix*vec4(p,1.)).xyz;
     p.y+=(sin(w.x*.9+uT*1.3)+sin(w.z*.7-uT*1.1))*.018*clamp(dep.x*2.,0.,1.);vH=waveLow(w.xz)*smoothstep(.0,.16,dep.x);p.y+=vH;w.y+=vH;vec4 m=modelViewMatrix*vec4(p,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${hazeFn}${waveFn}
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${cabCut}${hazeFn}${waveFn}
   vec2 grad(vec2 p){float e=.014,h=texture2D(uN,p).r;return vec2(h-texture2D(uN,p+vec2(e,0.)).r,h-texture2D(uN,p+vec2(0.,e)).r);}
   float web(vec2 p){float a=texture2D(uN,p+vec2(uT*.011,uT*.007)).r,b=texture2D(uN,p*1.13+vec2(.4-uT*.009,uT*.012)).r;return smoothstep(.075,.0,abs(a-b));}
-  void main(){ if(vD.x+vH<-.02)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
+  void main(){ if(vD.x+vH<-.02||cabD(w)<0.)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
     float churn=vD.z*exp(-vD.y*vD.y*.045);
     vec2 g=grad(w.xz*.033+vec2(uT*.010,uT*.006))*1.1+grad(w.zx*.085+vec2(-uT*.016,uT*.013))*.9*(.4+.6*nearK)+grad(w.xz*.27+vec2(uT*.03,-uT*.05))*(.35*nearK+churn*1.6);
     // rings spreading from the falls
@@ -312,9 +319,9 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
 const fallMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,side:THREE.DoubleSide,uniforms:U,
   vertexShader:`attribute vec3 fuv;attribute vec2 ffx;varying vec3 u,w,nn;varying vec2 fx;uniform float uT;void main(){u=fuv;fx=ffx;vec3 p=position;float a=uT*3.+fuv.y*1.4+fuv.x*9.+ffx.y*2.;p.x+=sin(a)*.07;p.z+=cos(a*.83)*.09*(.3+abs(fuv.x-.5));
     nn=normalMatrix*normal;w=(modelMatrix*vec4(p,1.)).xyz;gl_Position=projectionMatrix*viewMatrix*vec4(w,1.);}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uSC,uAC,uSd;uniform float uT,uFd;varying vec3 u,w,nn;varying vec2 fx;
-  ${hazeFn.replace('uSd,','')}
-  void main(){ float X=u.x*u.z*.115+fx.y*.137, sy=u.y; // long fast streaks, finer breakup, falling clumps
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uSC,uAC,uSd;uniform float uT,uFd;varying vec3 u,w,nn;varying vec2 fx;uniform vec3 uKp,uKs;
+  ${cabCut}${hazeFn.replace('uSd,','')}
+  void main(){ if(cabD(w)<0.)discard; float X=u.x*u.z*.115+fx.y*.137, sy=u.y; // long fast streaks, finer breakup, falling clumps
     float a=texture2D(uN,vec2(X*1.9,sy*.016-uT*.20)).r,b=texture2D(uN,vec2(X*4.7+.3,sy*.034-uT*.42)).b,c=texture2D(uN,vec2(X*.8+.6,sy*.045-uT*.36)).r;
     float ed=min(u.x,1.-u.x)*2., tear=smoothstep(.0,.55,ed+(a-.5)*1.1+(b-.5)*.45-fx.x*.1);
     float s=clamp(smoothstep(.36,.68,a*.55+b*.45)*.75+smoothstep(.55,.72,c)*.4+fx.x*.75,0.,1.);

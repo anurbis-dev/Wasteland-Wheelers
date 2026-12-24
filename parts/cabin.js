@@ -3,11 +3,11 @@
    and a full one, built on first use, for the view from the driver's seat, with live screens. All in body coordinates
    (y from the ground, +X is the left side), so the dirt mask knows it is inside. */
 const CAB=[
- {pt:.08,x:.35,eye:[.35,1.545,-.20],seats:[[.35,-.10,.69,1],[-.35,-.10,.69,1]],dash:{y:1.245,z:.66,hw:.76,F:[[0,1.30,1.00],[.58,1.262,.89],[.80,1.17,.84]]},whl:[1.158,.36,.36],con:.085,floor:.605,door:[.845,.70,1.17,.74,-.62],roof:[1.765,-.10],
+ {pt:.08,x:.35,eye:[.35,1.545,-.20],seats:[[.35,-.10,.69,1],[-.35,-.10,.69,1]],dash:{y:1.245,z:.66,hw:.76,F:[[0,1.30,1.00],[.58,1.262,.89],[.80,1.17,.84]]},whl:[1.158,.36,.36],con:.085,floor:.605,foot:.27,door:[.845,.70,1.17,.74,-.62],roof:[1.765,-.10],
   c:{a:0xc9793f,led:0xffa24a,cl:0x2e2a27,le:0x5a3a26,pl:0x1b1c1f,mi:0x34363b,sh:0x8a5a3a},ui:['#ffb066','#ff6a2a']},
- {pt:.13,x:.28,eye:[.28,1.46,-.21],seats:[[.28,-.10,.61,.90],[-.28,-.10,.61,.90]],dash:{y:1.115,z:.44,hw:.52,F:[[0,1.17,.72],[.40,1.14,.67],[.56,1.03,.62]]},whl:[1.058,.20,.32],con:.055,floor:.505,door:[.60,.56,.98,.50,-.42],roof:null,
+ {pt:.13,x:.28,eye:[.28,1.46,-.21],seats:[[.28,-.10,.61,.90],[-.28,-.10,.61,.90]],dash:{y:1.115,z:.44,hw:.52,F:[[0,1.17,.72],[.40,1.14,.67],[.56,1.03,.62]]},whl:[1.058,.20,.32],con:.055,floor:.505,foot:.2,door:[.60,.56,.98,.50,-.42],roof:null,
   c:{a:0xb9d62e,led:0xc6ff3d,cl:0x24272b,le:0x33383e,pl:0x17191c,mi:0x2d3136,sh:0x9ab524},ui:['#d2ff5a','#7ee000']},
- {pt:.12,x:.40,eye:[.40,2.045,1.13],seats:[[.40,1.26,1.20,1],[-.40,1.26,1.20,1]],dash:{y:1.665,z:1.84,hw:.90,F:[[0,1.712,2.19],[.72,1.675,2.09],[.98,1.57,1.90]]},whl:[1.582,1.62,.50],con:.13,floor:1.03,door:[.985,1.08,1.56,1.80,.66],roof:[2.33,1.20],
+ {pt:.12,x:.40,eye:[.40,2.045,1.13],seats:[[.40,1.26,1.20,1],[-.40,1.26,1.20,1]],dash:{y:1.665,z:1.84,hw:.90,F:[[0,1.712,2.19],[.72,1.675,2.09],[.98,1.57,1.90]]},whl:[1.582,1.62,.50],con:.13,floor:1.03,foot:.27,door:[.985,1.08,1.56,1.80,.66],roof:[2.33,1.20],
   c:{a:0xe8742a,led:0x4fe3ff,cl:0x2b3338,le:0x44606a,pl:0x1a1d20,mi:0x353b40,sh:0x2f7f96},ui:['#7feaff','#ff8a3a']}];
 const trim=std({metalness:.25,roughness:.50},4), steel=std({metalness:.9,roughness:.30},4), ledM=new THREE.MeshBasicMaterial({vertexColors:true,toneMapped:false,fog:false,side:THREE.DoubleSide});
 /* a frame that faces the driver: x to the driver's right, y up, z towards the eyes */
@@ -149,7 +149,7 @@ function wheelHi(i,C){ const c=C.c,M=wheelOf(C).M, F={hide:new Fine,sued:new Fin
   for(const s of[1,-1]){ const a=V(s*.040,.006,-.078),b=V(s*.128,.020-(s>0?.004:0),-.070),d=b.clone().sub(a),l=d.length(),q=new THREE.Quaternion().setFromUnitVectors(UP,d.normalize()),mid=(t)=>a.clone().addScaledVector(d,l*t); S.pls.add(new THREE.CylinderGeometry(.0042,.0055,l,12),0x26282d,new THREE.Matrix4().compose(mid(.5),q,V(1,1,1))); S.pls.add(new THREE.CapsuleGeometry(.0072,.022,4,12),0x202226,new THREE.Matrix4().compose(mid(.92),q,V(1,1,1))); S.met.add(new THREE.CylinderGeometry(.0076,.0076,.0024,16),TI,new THREE.Matrix4().compose(mid(.76),q,V(1,1,1))); }
   // meshes
   const W=wheelMats(),h=new THREE.Group(),fix=new THREE.Group(),mesh=(G,m,o,sh)=>{if(!G.p.length)return;const q=new THREE.Mesh(G.geo(M),m);q.receiveShadow=sh;q.castShadow=false;o.add(q);return q}; for(const k in F)mesh(F[k],W[k],h,true); for(const k in S)mesh(S[k],W[k],fix,true); mesh(E,ledM,h,false);
-  const dm=mesh(D,new THREE.MeshBasicMaterial({map:legT(),vertexColors:true,transparent:true,depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),h,false); dm.renderOrder=1;
+  const dm=mesh(D,new THREE.MeshBasicMaterial({map:legT(),vertexColors:true,blending:THREE.CustomBlending,depthWrite:false,toneMapped:false,fog:false,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-2}),h,false); dm.renderOrder=.02; // blended, but drawn with the opaque parts: before the lid of the tub
   h.add(new THREE.Mesh(new THREE.PlaneGeometry(.112*scr[1],.064*scr[1]).applyMatrix4(at3(0,scr[0],scr[2]).premultiply(M)),new THREE.MeshBasicMaterial({map:cabTex[2],toneMapped:false,fog:false})));
   const led=new THREE.InstancedMesh(new THREE.PlaneGeometry(ledW*.62,.0046),new THREE.MeshBasicMaterial({toneMapped:false,fog:false}),LEDN); for(let k=0;k<LEDN;k++){led.setMatrixAt(k,at3((k-(LEDN-1)/2)*ledW,ledY,ledZ+.0004).premultiply(M));led.setColorAt(k,_col.set(0x1a1c20))} led.frustumCulled=false; h.add(led);
   h.matrixAutoUpdate=false; h.userData={M,I:M.clone().invert(),led,ui:[c.led,A]}; return[h,fix] }
@@ -157,6 +157,16 @@ function wheelHi(i,C){ const c=C.c,M=wheelOf(C).M, F={hide:new Fine,sued:new Fin
 function shiftLights(h,r){ const L=h.userData.led,on=clamp((r-.42)/.62,0,1)*LEDN,hot=r>1.03&&Math.sin(performance.now()*.03)>0; for(let k=0;k<LEDN;k++) L.setColorAt(k,_col.set(r>1.03?(hot?0x5fb8ff:0x14161a):k<on?(k<5?0x3dff6a:k<8?0xffc233:0xff3420):0x1c1e22)); L.instanceColor.needsUpdate=true }
 /* the dashboard: padded top, a light line, a bright inlay, knee panel, tunnel between the seats; the full one adds all the rest */
 const inv3=new THREE.Matrix4();
+/* The tub: the floor, bulkhead and side walls of a cabin in one closed piece up to the sills, the same for every view. Its mouth is covered by a lid that is drawn into the depth
+   buffer only, after the car (renderOrder 0) and before the world (.1 and up): water, ground, stones, plants and dust below the sills fail the depth test,
+   the cabin is already there. So opaque parts of a cabin must keep renderOrder under .05. Above the sills cabD in sky.js cuts.
+   The floor follows the doors, the dashboard and the footwell (foot: its depth ahead of the dashboard) and ends at back. hi: half outline [x, z] at the sills
+   from the front to the back, it stays inside the skin of the body. */
+const TUB=[{y:1.22,back:-.84,hi:[[.74,.965],[.87,.80],[.93,-1.0]]},{y:1.0,back:-.56,hi:[[.58,.64],[.74,-.20],[.75,-.56]]},{y:1.6,back:.60,hi:[[.85,2.10],[1.0,1.90],[1.10,.60]]}];
+const lidM=new THREE.MeshBasicMaterial({colorWrite:false,side:THREE.DoubleSide,fog:false});
+function tubOf(i,o){ const{y,back,hi}=TUB[i],{floor:f,foot,door:[dx],dash:D}=CAB[i],lo=[[D.hw*.97,D.z+foot],[dx,D.z],[dx,back]],at_=(L,h)=>[[0,h,L[0][1]],...L.map(([x,z])=>[x,h,z]),[0,h,L[2][1]]],A=at_(lo,f),B=at_(hi,y),g=new Geo,l=new Geo;
+  g.poly(0x131416,A); for(let k=0;k<4;k++) g.poly(0x17181b,[A[k],A[k+1],B[k+1],B[k]]); l.poly(0,B);
+  const t=new THREE.Mesh(g.geo(),trim),q=new THREE.Mesh(l.geo(),lidM); t.receiveShadow=true; q.renderOrder=.05; o.add(t,q); return{tub:t,lid:q} }
 function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=new Geo,o=new THREE.Group(),{y,z,hw,F}=D,x=C.x,E=C.eye,fl=C.floor;
   const R0=[0,y,z],R1=[hw*.62,y-.004,z+.015],R2=[hw,y-.045,z+.07], dn=(p,a,b)=>[p[0],p[1]-a,p[2]+b], L=[R0,R1,R2], A=L.map(p=>dn(p,.030,-.012)),B=L.map(p=>dn(p,.040,-.004)),G=L.map(p=>dn(p,.105,.030)),K=L.map(p=>dn(p,.118,.050)),N=L.map(p=>[p[0]*.97,Math.max(fl+.22,p[1]-.30),p[2]+.17]);
   for(let j=0;j<2;j++){ g.poly(c.pl,[F[j],F[j+1],L[j+1],L[j]]).poly(c.pl,[L[j],L[j+1],A[j+1],A[j]]); e.poly(c.led,[A[j],A[j+1],B[j+1],B[j]]); g.poly(c.mi,[B[j],B[j+1],G[j+1],G[j]]); m.poly(c.a,[G[j],G[j+1],K[j+1],K[j]]); g.poly(c.pl,[K[j],K[j+1],N[j+1],N[j]]); } g.poly(c.pl,[F[2],R2,N[2],[hw*.97,N[2][1],F[2][2]]]);
@@ -166,7 +176,7 @@ function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=ne
   const scr=(M,w,h,tex)=>{ const q=new THREE.PlaneGeometry(w,h).applyMatrix4(new THREE.Matrix4().makeTranslation(0,0,.0015).premultiply(M)),a=new THREE.Mesh(q,new THREE.MeshBasicMaterial({map:tex,toneMapped:false,fog:false})); o.add(a); return a };
   // tunnel with the selector
   const zs=C.seats[0][1]-.18,ty=C.seats[0][2]+.10; g.prism(c.mi,[[z+.10,y-.20],[z-.02,y-.17],[z-.14,ty+.08],[z-.24,ty+.05],[zs,ty+.05],[zs,fl],[z+.10,fl]],0,C.con); m.poly(c.a,[[C.con+.002,ty+.040,z-.22],[C.con+.002,ty+.052,z-.22],[C.con+.002,ty+.052,zs],[C.con+.002,ty+.040,zs]]);
-  { const dx=C.door[0],zb=C.door[4],zw=z+(i==1?.20:.27); g.poly(0x131416,[[0,fl,zb],[dx,fl,zb],[dx,fl,z],[hw*.97,fl,zw],[0,fl,zw]]).poly(0x17181b,[[0,fl,zw],[hw*.97,fl,zw],[hw*.97,y-.10,zw-.02],[0,y-.10,zw-.02]]).poly(0x17181b,[[dx,fl,z],[hw*.97,fl,zw],[hw*.97,y-.10,zw-.02],[dx,y-.10,z]]); // floor, bulkhead, kick panels
+  { const zb=C.door[4],zw=z+C.foot; // the floor and the walls are the tub, see tubOf
     for(const s of C.seats) if(s[1]>zb) g.box(0x24262a,s[0],fl+.012,s[1]+.62>zw?z:s[1]+.58,.40,.012,.26); }
   if(!full){ scr(M1,W1,H1,staticTex(i,0)); scr(M2,W2,H2,staticTex(i,1)); }
   else {
@@ -192,7 +202,7 @@ function cabinOf(i,full){ const C=CAB[i],c=C.c,D=C.dash,g=new Geo,m=new Geo,e=ne
   }
   for(const[G_,M_]of[[g,trim],[m,steel],[e,ledM]]) if(G_.p.length){ const q=new THREE.Mesh(G_.geo(),M_); q.receiveShadow=M_!=ledM; o.add(q); } return o; }
 /* what every view shows: seats and the wheel */
-function furnish(i,o){ const C=CAB[i],b={i,o,a:9,mir:mirrorsOf(i,o)}, seats=(h,full,k)=>{ const g=new Soft,m=new Geo; for(const s of full?[C.seats[k]]:C.seats) bucket(g,m,s,C.c,full); for(const[G_,M_]of[[g,cloth2],[m,steel]]){const q=new THREE.Mesh(G_.geo(),M_);q.castShadow=G_==g;q.receiveShadow=true;h.add(q)} };
+function furnish(i,o){ const C=CAB[i],b={i,o,a:9,mir:mirrorsOf(i,o),...tubOf(i,o)}, seats=(h,full,k)=>{ const g=new Soft,m=new Geo; for(const s of full?[C.seats[k]]:C.seats) bucket(g,m,s,C.c,full); for(const[G_,M_]of[[g,cloth2],[m,steel]]){const q=new THREE.Mesh(G_.geo(),M_);q.castShadow=G_==g;q.receiveShadow=true;h.add(q)} };
   const wh=()=>{ const w=wheelOf(C),h=new THREE.Group(); h.matrixAutoUpdate=false; for(const[G_,M_]of[[w.g,trim],[w.m,steel],[w.e,ledM]]) if(G_.p.length){const q=new THREE.Mesh(G_.geo(),M_);q.receiveShadow=M_!=ledM;h.add(q)}
     h.userData={M:w.M,I:w.M.clone().invert()}; return h };
   b.lo=cabinOf(i,false); seats(b.lo,false); b.lo.add(b.wl=wh()); o.add(b.lo); b.full=()=>{ if(!b.hi){ b.hi=cabinOf(i,true); b.sg=[0,1].map(k=>{const g=new THREE.Group();b.hi.add(g);seats(g,true,k);return g}); { const[h,fix]=wheelHi(i,C); b.wh=h; b.hi.add(h,fix); } o.add(b.hi) } return b.hi }; return b; }
