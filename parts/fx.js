@@ -95,11 +95,12 @@ function dirty(q){ tib.needsUpdate=true; if(!trk.full) tib.addUpdateRange(q*4*TS
 function taper(q){ for(const v of[2,3]) trk.b[(q*4+v)*TS+15]=0; dirty(q); } // the rut fades out where the wheel lifts off
 /* body dirt: mud thrown up by the wheels, dust settling everywhere, water washing both away */
 const bodyD={m:.10,d:.22,w:0,t:0,wet:0,g:.15,c:0};
-/* wiper: starts by itself when the glass is dirty, four strokes there and back; every stroke cleans more */
-const wipe={on:false,t:0,k:0,c0:0}, WLV=[.42,.80,1,1], PARK=.13;
-function wipeStep(dt){ const B=bodyD,w=wipe; if(!w.on){ if(B.g*(1-B.c)*GV.dirt>.46&&B.wet<.3){w.on=true;w.t=w.k=0;w.c0=B.c} }
-  else if((w.t+=dt/.62)>=1){ w.t-=1; B.c=Math.max(B.c,WLV[w.k]); if(++w.k>3){w.on=false;w.t=w.k=0} }
-  const back=w.k&1,q=w.on?.5-.5*Math.cos(Math.PI*w.t):0,s=back?1-q:q,a=lerp(PARK,Math.PI-PARK,s); vis.wip.rotation.z=a; U.uWa.value.set(a,B.c,w.on?Math.max(B.c,WLV[w.k]):B.c,back?-1:1); U.uWg.value=Math.min(1,B.g*GV.dirt); }
+/* wiper: starts by itself when the glass is dirty. The stroke there takes the dirt off but leaves streaks, the stroke back takes the streaks off */
+const wipe={on:false,t:0,k:0};
+function wipeStep(dt){ const B=bodyD,w=wipe,W=vis.wip; if(!w.on){ if(B.g*(1-B.c)*GV.dirt>.46&&B.wet<.3){w.on=true;w.t=w.k=0} }
+  else if((w.t+=dt/.8)>=1){ w.t-=1; B.c=1; if(++w.k>1){w.on=false;w.t=w.k=0} }
+  const back=w.k&1,q=w.on?.5-.5*Math.cos(Math.PI*w.t):0,a=lerp(W.park,Math.PI-W.park,back?1-q:q),f=W.fold*Math.abs(Math.cos(a)); W.arm.rotation.set(0,Math.atan(f),a); W.tip.position.x=W.reach(a)*Math.hypot(1,f);
+  U.uWa.value.set(a,B.c,w.on?w.k+1:0,back?-1:1); U.uWg.value=Math.min(1,B.g*GV.dirt); }
 function dirtStep(dt){ const B=bodyD,s=at(car.p.z),f=s.f,o=s.o,sp=Math.hypot(car.v.x,car.v.z); let roll=0,mud=0,wet=0,deep=0,slip=0;
   for(const w of car.wheels){ if(!w.con) continue; const S=w.soil; if(S) mud+=S[1]/NW; wet+=Math.min(1,w.wet*7)/NW; deep=Math.max(deep,w.wet); slip=Math.max(slip,Math.min(1,w.slip)); roll+=1/NW; }
   const L=sp*dt*roll*(1+slip); // metres driven, more when the wheels spin
