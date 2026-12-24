@@ -15,6 +15,8 @@ const inYaw=(o,x,y,z)=>o.set(car.p.x+Math.cos(yaw)*x+Math.sin(yaw)*z,car.p.y+y,c
 const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const NOORB={o:0,p:0,d:1};
 const viewOpt=()=>camMode==0?OPT.chase:camMode==4?OPT.cab:null; // views that remember where the player looks
+// the player looks around: every device comes through here, so the inversion from the settings works for all of them
+function orbitBy(x,y){ const I=camMode==4; orbit-=OPT.invX?-x:x; if(I)orbit=clamp(orbit,-2.3,2.3); orbitP=clamp(orbitP+(OPT.invY?-y:y),I?-.8:-.35,I?.9:1.2) }
 function setCam(m){camMode=m;const H=viewOpt();if(H){orbit=H.o;orbitP=H.p}else if(orbitP>1.2||orbitP<-.35)orbitP=0;snap=true;shot=1;shotT=7;$('ui').classList.toggle('cab',m==4);$('bCam').innerHTML=`<svg class="i" viewBox="0 0 24 24">${CAMI[m]}</svg>`;$('bCam').setAttribute('aria-label','Камера: '+CAMS[m]);$('bCam').title='Камера: '+CAMS[m]}
 let camS=1; // the size of the car in the frame; eased when the car is changed
 function camera(dt){
