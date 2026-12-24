@@ -44,17 +44,24 @@ setCar(saved.car??OPT.car); reset(z0); car.v.copy(V(0,0,14).applyQuaternion(car.
 for(const w of car.wheels) w.om=car.v.length()/w.r;
 let last=0,slow=0,frames=0,ready=false;
 function tick(dt){ swapStep(dt); gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); control(dt); car.hitRock=0; const n=Math.max(1,Math.ceil(dt*240)); for(let i=0;i<n;i++) step(dt/n); rebase(); heapStep(dt); tracks(dt); soilStep(dt); dirtStep(dt); giStep(); dustStep(dt); pressStep(dt); camStep(dt); heightStep(); waveStep(dt); plantLod(); pose(dt); shadeStep(); hud(dt); idleStep(dt); sound(dt); }
+/* When frames take too long, detailed plants and grass are first gradually drawn closer to the camera only. The resolution is the last
+   resort: it goes down only if that was not enough and the game still runs below 36 fps, and it comes back if lowering it did not help.
+   This runs before the frame is drawn, because resizing the canvas clears it. */
+const full=dpr; let hard=0,was=0,gaveUp=false;
+function pace(raw){ if(raw>.2) return; slow=lerp(slow||raw,raw,.04); if(++frames<90) return;
+  load=clamp(load+raw*(slow>.0205?.12:slow<.0178?-.02:0),0,1); if(gaveUp) return;
+  hard=load==1&&slow>.028?hard+raw:0; if(hard<5) return; hard=0;
+  if(was&&slow>was*.95){ dpr=full;gaveUp=true;size() } else if(dpr>1){ was=slow;dpr=Math.max(1,dpr*.87);size() } }
 function frame(now){
   requestAnimationFrame(frame);
   if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
     if(n<7) return; ready=true; shadeAll(); cabWarm(); SPECS.forEach((s,i)=>bodyOf(i)); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
+  pace(raw);
   if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
-  // adaptive resolution
-  if(raw<.2){slow=lerp(slow||raw,raw,.04); if(++frames>90){ const least=slow>.0235?.8:1; if(slow>.0195&&dpr>least){dpr=Math.max(least,dpr*.87);size();frames=0} } }
 }
 document.addEventListener('visibilitychange',()=>{if(au?.on)document.hidden?au.A.suspend():au.A.resume()});
-window.buggy={pools,swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
+window.buggy={pools,set veil(v){veil=v},pace,get dpr(){return dpr},get load(){return load},set load(v){load=v},swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }

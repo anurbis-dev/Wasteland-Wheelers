@@ -19,7 +19,12 @@ class Leaf{ constructor(){this.p=[];this.c=[];this.n=[];this.a=[];this.kp=[];thi
   kquad(a,b,c,d,c1,c2,n,A=a,B=b,C=c,D=d){return this.ktri(a,b,c,c1,c1,c2,n,A,B,C).ktri(a,c,d,c1,c2,c2,n,A,C,D)}
   low(){const g=new Leaf;this.kp.forEach((k,i)=>{if(!k)return;const v=(A,s,j,m=s)=>Array.from(A.slice((i*3+j)*s,(i*3+j)*s+m)),t=[0,1,2].map(j=>v(this.a,4,j,3));g.v(t[0],v(this.c,3,0),v(this.n,3,0));g.v(t[1],v(this.c,3,1),v(this.n,3,1));g.v(t[2],v(this.c,3,2),v(this.n,3,2));for(const q of t)g.a.push(...q,0); for(let j=0;j<3;j++){const q=v(this.s,4,j);q[3]>.5?g.s.push(...q):g.s.push(0,0,0,1)}});return g.geo()}
   quad(a,b,c,d,c1,c2,n,o,q){this.tri(a,b,c,c1,c1,c2,n,o||a,o||a,q||o||a);return this.tri(a,c,d,c1,c2,c2,n,o||a,q||o||a,q||o||a)}
-  geo(){const g=new THREE.BufferGeometry();g.setAttribute('position',FB(this.p,3));g.setAttribute('normal',FB(this.n,3));g.setAttribute('color',FB(this.c,3));g.setAttribute('anc',FB(this.a,4));g.setAttribute('stm',FB(this.s,4));return g} }
+  geo(){return weld([['position',this.p,3],['normal',this.n,3],['color',this.c,3],['anc',this.a,4],['stm',this.s,4]])} }
+/* Corners that triangles share are stored and processed once; normals and stem vectors are kept in short formats */
+function weld(L,ix){ const n=ix?.length??L[0][1].length/3,at=new Map(),I=[],keep=[]; for(let i=0;i<n;i++){ const e=ix?ix[i]:i; let k=''; for(const[,a,s]of L) for(let j=0;j<s;j++) k+=a[e*s+j]+','; let q=at.get(k); if(q===undefined){at.set(k,q=keep.length);keep.push(e)} I.push(q) }
+  const g=new THREE.BufferGeometry(),m=keep.length; for(const[name,a,s]of L){ const pick=(T,w,f)=>{const o=new T(m*w);keep.forEach((v,i)=>{for(let j=0;j<s;j++)o[i*w+j]=f(a[v*s+j])});return o};
+    g.setAttribute(name,name=='normal'?new THREE.BufferAttribute(pick(Int8Array,4,v=>Math.round(v*127)),4,true):s==4?new THREE.Float16BufferAttribute(pick(Uint16Array,4,THREE.DataUtils.toHalfFloat),4):BA(pick(Float32Array,s,v=>v),s)); }
+  g.setIndex(new THREE.BufferAttribute(new Uint16Array(I),1)); return g; }
 /* natural gradient along a plant part: t=0 at the root (deep, cool, saturated) to 1 at the tip (light, warm, drier) */
 const grade=(c,t,a=1)=>{t=clamp(t,0,1);const l=lerp(1,.34+.92*Math.pow(t,.85),a),w=(t-.45)*a,g=c[0]*.3+c[1]*.5+c[2]*.2,s=1+.38*a*(.55-t);return[Math.max(0,g+(c[0]-g)*s)*l*(1+.55*w),Math.max(0,g+(c[1]-g)*s)*l*(1+.10*w),Math.max(0,g+(c[2]-g)*s)*l*(1-.50*w)]};
 const hexc=h=>{const c=new THREE.Color(h);return[c.r,c.g,c.b]}, mixc=(a,b,t)=>[lerp(a[0],b[0],t),lerp(a[1],b[1],t),lerp(a[2],b[2],t)];
@@ -123,7 +128,8 @@ function instanced(grp,geo,mat,list,ox,oy,z0,place,shadow,thr=.2,sun=null){ if(!
 /* Plants of all chunks are drawn from shared pools: one per geometry and detail level. A chunk only keeps records (matrices, sun
    intervals, colours, bounding spheres); every few frames a pool is refilled with the plants the lens can actually see, nearest strips
    first. So a dense forest costs what is in the frame, not what has been built around it. */
-const pools=new Map(), PM=2.5; // PM: how far the camera may move before a pool is refilled out of turn, metres
+const pools=new Map(), PM=2.5; let load=0; // load 0..1: how much the detail distances are pulled in when frames take too long, see the main loop
+// PM: how far the camera may move before a pool is refilled out of turn, metres
 function plants(geo,mat,list,ox,oy,z0,place,cast,thr,sun){ const n=list.length; if(!n) return null; const k=geo.uuid+(thr==0?'r':''); let P=pools.get(k);
   if(!P){ if(!geo.boundingSphere) geo.computeBoundingSphere(); pools.set(k,P={geo,mat,thr,cast,recs:[],id:pools.size,near:null,far:null,sh:null,p:V(1e9,0,0),d:V(),dirty:true}) }
   const R_={P,n,ox,oy,z0,z:0,M:new Float32Array(n*16),A:new Float32Array(n*4),C:new Float32Array(n*3),S:new Float32Array(n*4)},M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V(),s=V(),c=new THREE.Color(),B=geo.boundingSphere;
@@ -132,23 +138,28 @@ function plants(geo,mat,list,ox,oy,z0,place,cast,thr,sun){ const n=list.length; 
     p.copy(B.center).applyMatrix4(M); R_.S.set([p.x,p.y,p.z,B.radius*Math.max(s.x,s.y,s.z)*1.12+.2],i*4); });
   return R_; }
 function poolMesh(P,m,n,shadow){ // room for n plants
-  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(); for(const k in P.geo.attributes) g.setAttribute(k,P.geo.attributes[k]); if(P.geo.index) g.setIndex(P.geo.index);
-  const dyn=(k)=>new THREE.InstancedBufferAttribute(new Float32Array(cap*k),k).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aux',dyn(4)); const o=new THREE.InstancedMesh(g,P.mat,0); o.instanceMatrix=dyn(16); o.instanceColor=dyn(3); o.cap=cap; o.frustumCulled=false; o.matrixAutoUpdate=false;
+  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(),G=shadow?P.sg??=weld([['position',P.geo.attributes.position.array,3]],P.geo.index.array):P.geo; for(const k in G.attributes) g.setAttribute(k,G.attributes[k]); g.setIndex(G.index);
+  const dyn=(k)=>new THREE.InstancedBufferAttribute(new Float32Array(cap*k),k).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aux',dyn(4)); const o=new THREE.InstancedMesh(g,P.mat,0); o.instanceMatrix=dyn(16); o.instanceColor=dyn(3); o.cap=cap; o.renderOrder=P.thr<0?.3:.2; o.frustumCulled=false; o.matrixAutoUpdate=false;
   if(shadow){ o.castShadow=true; o.onBeforeShadow=()=>{o.count=o.num}; o.onBeforeRender=()=>{o.count=0} } else o.receiveShadow=P.cast; // the casters are drawn into the shadow map only
   if(m){ scene.remove(m); freeMesh(m) } scene.add(o); return o; }
 const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pL=new THREE.Matrix4(), pD=V();
+/* Far plants that cannot be seen: the line of sight runs into a cliff at a bend or through a long stretch of forest. x, z, top: the plant */
+let veil=26; // metres of thicket nothing shows through
+function unseen(x,z,top){ const c=cam.position,dx=x-c.x,dz=z-c.z,L=Math.hypot(dx,dz),n=Math.ceil(L/7); let leaf=0; if(veil>1e8||c.y-at(c.z).b>7) return false;
+  for(let i=1;i<n;i++){ const t=i/n,q=at(c.z+dz*t),d=c.x+dx*t-q.c,a=Math.abs(d),w=(d>0?q.l:q.r)+q.tw,y=c.y+(top-c.y)*t-q.b; if(a>w+4&&y<9) return true; if(a>8&&y<8&&q.f>.6&&(leaf+=L/n)>veil) return true }
+  return false; }
 function poolFill(P){ const c=cam.position,e=pV.elements,l=pL.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
-    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,lo=z<0?-z*.99-PM:-1,hi=z>400?z-500+PM:z>0?z+PM:1e9,box=sunL.shadow.camera.right+PM,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
+    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,box=sunL.shadow.camera.right+PM,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
   P.p.copy(c);P.d.copy(pD);P.dirty=false; P.recs.sort((a,b)=>Math.abs(a.z-c.z)-Math.abs(b.z-c.z));
   for(const r of P.recs){ if(Math.abs(r.z-c.z)-42>hi) continue; const S=r.S,M=r.M,dx=r.ox-c.x,dy=r.oy-c.y,dz=r.z0-c.z;
     for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,Z=S[j+2]+dz,R=S[j+3]+PM*.4,ix=M[i*16+12]+dx,iz=M[i*16+14]+dz,D=Math.sqrt(ix*ix+iz*iz); if(D>hi||D<lo) continue;
       const w=-(e[2]*x+e[6]*y+e[10]*Z),vx=Math.abs(e[0]*x+e[4]*y+e[8]*Z),vy=Math.abs(e[1]*x+e[5]*y+e[9]*Z);
-      if((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60)) sets[lens&&D-R<8?0:1].push(r,i);
+      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i);
       if(P.cast&&Math.abs(l[0]*x+l[4]*y+l[8]*Z+l[12])<box+R&&Math.abs(l[1]*x+l[5]*y+l[9]*Z+l[13])<box+R) sets[2].push(r,i); } }
-  ['near','far','sh'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n,q==2); if(q==0) m.material=leafNear; m.visible=true; m.count=m.num=n;
+  ['near','far','sh'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n,q==2); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=m.num=n;
     const T=m.instanceMatrix.array,A=m.geometry.attributes.aux.array,C=m.instanceColor.array;
     for(let i=0;i<n;i++){ const r=s[i*2],a=s[i*2+1],M=r.M,o=i*16,t=a*16; for(let v=0;v<16;v++) T[o+v]=M[t+v]; T[o+12]=M[t+12]+(r.ox-pB.x);T[o+13]=M[t+13]+(r.oy-pB.y);T[o+14]=M[t+14]+(r.z0-pB.z);
-      for(let v=0;v<4;v++) A[i*4+v]=r.A[a*4+v]; for(let v=0;v<3;v++) C[i*3+v]=r.C[a*3+v]; }
+      for(let v=0;v<4;v++) A[i*4+v]=r.A[a*4+v]; A[i*4+2]=zf; for(let v=0;v<3;v++) C[i*3+v]=r.C[a*3+v]; }
     for(const[a,w]of[[m.instanceMatrix,16],[m.geometry.attributes.aux,4],[m.instanceColor,3]]){ a.clearUpdateRanges();a.addUpdateRange(0,n*w);a.needsUpdate=true } m.position.copy(pB); m.updateMatrix(); }); }
 let poolN=0;
 function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.matrixWorldInverse); cam.getWorldDirection(pD); poolN++;
@@ -314,7 +325,8 @@ function* buildChunk(ci){
       flo.setAttribute('occ',BA(O,1)); }
     yield; for(let k=ci*CH/10;k<(ci+1)*CH/10;k++){giSlice(k);giLight(giSlot(k));giLight(giSlot(k));yield}
     for(const o of list) if(o.kind&&o.kind<5) rocks.push(o); for(const o of palms.flat()) if(o.s>.42) rocks.push({x:o.x,z:o.z,y:o.y,r:.3*o.s*(o.th?.5+.5*o.th:1),h:9,kind:3}); for(let v=0;v<6;v++) for(const o of trees[v]) rocks.push({x:o.x,z:o.z,y:o.y,r:.12+vg.trees[v].r0*o.s*o.th,h:9,kind:3}); }
-  grp.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false}); scene.add(grp); for(const m of grp.userData.rec||[]){ m.P.recs.push(m); if(Math.abs(z0+CH/2-cam.position.z)<90) m.P.dirty=true } chunks.set(ci,{grp,rocks,falls,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
+  grp.traverse(o=>{o.updateMatrix();o.matrixAutoUpdate=false; if(o.isMesh&&!o.renderOrder&&!o.material.transparent) o.renderOrder=.5}); // the expensive ground and walls come after the car and the plants that hide them
+  scene.add(grp); for(const m of grp.userData.rec||[]){ m.P.recs.push(m); if(Math.abs(z0+CH/2-cam.position.z)<90) m.P.dirty=true } chunks.set(ci,{grp,rocks,falls,solid:ledges.filter(o=>(o.kind==2||o.kind==5)&&o.r>.45)});
 }
 // buffers shared with other chunks stay on the GPU: disposing a geometry that still holds them would upload them all over again
 function freeMesh(o){ const g=o.geometry; if(!g) return; if(o.isInstancedMesh){ for(const k in g.attributes) if(!g.attributes[k].isInstancedBufferAttribute) g.deleteAttribute(k); g.setIndex(null); o.dispose() } else if(g.index===floorIB||g.index===wallIB) g.setIndex(null); g.dispose(); }
