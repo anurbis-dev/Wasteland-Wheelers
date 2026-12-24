@@ -161,7 +161,7 @@ function heightStep(){ const cx=Math.round(cam.position.x/HMC),cz=Math.round(cam
   const L=HMN*HMC; hm.u.set(org.x/L-Math.floor(org.x/L)+.5/HMN,org.z/L-Math.floor(org.z/L)+.5/HMN,1/L,L*.46); if(ch) hT.needsUpdate=true; }
 const windV=V(-3,0,-8); U.uWv={value:windV}; U.uAt={value:atlas};
 // q: size, opacity, own random number, kind; r: spin angle, atlas cell, age 0..1
-const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uH:{value:800}},
+const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uH:{value:800},uNr:{value:new THREE.Vector2(1.8,5)}},
   vertexShader:`${giVert}attribute vec4 q,r;attribute vec3 kc,at,ve;varying vec2 pc;varying vec3 vw,vC;varying float vS,vR;uniform float uH,uT;uniform vec3 uTp,uHd,uWv;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca;varying vec3 w;varying float tl;varying vec3 vV;void main(){v=q;vr=r;vk=kc;giAt((modelMatrix*vec4(at,1.)).xyz);vec4 m=modelViewMatrix*vec4(at,1.);{vec3 l=uTp-m.xyz;float d=length(l);tl=smoothstep(-.2,.6,dot(l/d,uHd))/(1.+d*d*.18);}w=m.xyz*mat3(viewMatrix);gl_Position=projectionMatrix*m;
     cs=vec2(cos(r.x),sin(r.x)); float a=0.; bool wd=abs(q.w-5.)<.5; if(wd){vec4 e=projectionMatrix*(m+viewMatrix*vec4(uWv*.05,0.));vec2 d=(e.xy/e.w-gl_Position.xy/gl_Position.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);a=clamp(atan(d.y,abs(d.x)+1e-4)*sign(d.x)*-1.,-.22,.22)+(q.z-.5)*.10;} ca=vec2(cos(a),sin(a));
     float br=1.+(q.w<.5||wd?.09:0.)*sin(uT*(1.3+2.9*q.z)+q.z*47.);
@@ -169,7 +169,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
       vec3 e=mat3(viewMatrix)*ve;float l=length(e.xy),s=1.+min(l*(q.w<6.5?.10:.055),1.1);vec2 d=l>.01?e.xy/l:vec2(1.,0.);k=d*k.x*s+vec2(-d.y,d.x)*k.y/sqrt(s);}
     if(q.w<.5||wd){ // square clouds, but their centre sinks under the ground as they grow, so only a low top rolls over it; seen from above it stays in place
       float up=abs(normalize(cameraPosition-(modelMatrix*vec4(at,1.)).xyz).y); dn=max(0.,(q.w<.5?.35*vS-.62-.055*vS:.27*vS-.95))*(1.-up*up); m.xyz-=dn*viewMatrix[1].xyz; } vV=m.xyz+vec3(k,0.);gl_Position=projectionMatrix*vec4(vV,1.); vw=at-vec3(0.,dn,0.)+vec3(k,0.)*mat3(viewMatrix); vC=cameraPosition-(modelMatrix*vec4(at,1.)).xyz;if(q.y<=.002||length(vC)<vS*.10)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform sampler2D uN,uAt;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;${hazeFn}
+  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;${hazeFn}
   float soft(float h){ if(length(vC.xz)>uHO.w)return 1.; float g=texture2D(uHT,vw.xz*uHO.z+uHO.xy).r; return smoothstep(0.,h,vw.y-g); }
   // light a cloud scatters inside the headlight cone: strong near the car, soft at the rim, brighter when looking into the lamps
   float inBeam(){ vec3 L=vV-uHp;float d=length(L);L/=d;float c=dot(L,uHd);return uHi*(smoothstep(.80,.97,c)+.10*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
@@ -192,7 +192,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
    else if(kd<2.5){ a*=1.25*smoothstep(.4,2.2,L)*soft(.35); k=vec3(.95,.98,1.)*(lt*.95+uSC*s*.3*sv)*(.7+.3*t.r); }
    else if(kd<3.5){ a*=smoothstep(.5,1.8,L); k=vk*lt*(.75+.5*t.r); }
    else if(kd<7.5&&kd>5.5){ // water: strands lit through from behind, a sheet tears into holes with age
-     float er=vr.z*vr.z; float q0=kd<6.5?t.a*.85:smoothstep(.10+er*.8,.62+er*.7,t.a); a=q0*v.y*(kd<6.5?1.:.50)*smoothstep(1.8,5.,L)*soft(.12); vec3 wc=mix(vec3(.60,.68,.68),vk*1.6,.42);
+     float er=vr.z*vr.z; float q0=kd<6.5?t.a*.85:smoothstep(.10+er*.8,.62+er*.7,t.a); a=q0*v.y*(kd<6.5?1.:.50)*smoothstep(uNr.x,uNr.y,L)*soft(.12); vec3 wc=mix(vec3(.60,.68,.68),vk*1.6,.42);
      k=wc*(lt*(.42+.62*t.r*t.r)+uSC*sv*(s*.9+.16*smoothstep(.80,1.,t.r))); }
    else if(kd>8.5){ a*=smoothstep(.5,1.6,L); k=vk*lt*(.30+.62*t.r*t.r); }
    else if(kd>7.5){ a*=smoothstep(.5,1.6,L); k=pow(t.rgb,vec3(2.2))*1.25*lt; }
@@ -238,9 +238,9 @@ function dustStep(dt){ const r=Math.random, K=Math.min(2,GV.dust)*(mobile?.75:1)
   if(car.landed>.5&&!demo) slam(car.landed); craterStep(dt);
   acc+=dt*60; const emit=acc>=1; if(emit) acc%=1; const sp=Math.hypot(car.v.x,car.v.z);
   for(const w of car.wheels){ // the moment a wheel hits the water
-    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),z=w.cp.z,wl=waterLevel(z); if(E>.2&&wl>-1e8){ const x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z; groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
-  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
-if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
+    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z,wl=waterLevel(Z); if(E>.2&&wl>-1e8){ bowHit(E*(w.front||car.v.dot(fw)<0?1:.6)); groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
+  bowStep(dt,emit);
+  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue } w.jet=0; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
     const gr=dustTone(X,Z,Y),lk=locked(w,sp),lx=lk?car.v.x/sp*w.r*.95:0,lz=lk?car.v.z/sp*w.r*.95:0;
     const s=(1-.55*gr)*(clamp(sp/24,0,1)*.60+clamp(w.slip,0,2)*.50)*(1-.60*f)*(1-.6*(S_wet(w)));
     if(w.fresh>.5&&sp>4){ for(let j=0;j<5*K;j++) puff(X+r()-.5,Y+.2,Z+r()-.5,car.v.x*.5+(r()-.5)*6,.4+r()*.8,car.v.z*.5+(r()-.5)*5,.9+r()*.5,.85*(1-.4*f),1.8+r()*1.4); for(let j=0;j<3*K;j++) puff(X,Y+.15,Z,car.v.x*.5+(r()-.5)*4,2+r()*2.5,car.v.z*.5+(r()-.5)*4,.7,1,.8,r()<f?4:3); }
@@ -269,7 +269,7 @@ if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
         const lo=du.by[i]+(1.0+.12*Q[q])*(.17+.20*Q[q+2])+.07*Math.sin(clock*(1.5+Q[q+2])+i), dy=lo-P[p+1]; P[p+1]+=dy*Math.min(1,dt*(dy>0?5:2.2)); } }
     if(du.life[i]<=0) Q[q+1]=0;
     du.r[q]+=du.rv[i]*dt; if(kd==0||kd==2) du.rv[i]*=1-dt*.45;
-    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; }
+    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; if(kd>5.5||kd==2) panels(i,dt); }
   for(const a of['at','q','r','kc','ve']) dg.attributes[a].needsUpdate=true; }
 /* a spinning wheel off the ground throws off what the tread still holds: dust, grains, a few stones, drops when wet. The supply runs out */
 function airDirt(w,K){ const v=w.om*w.r,A=clamp((Math.abs(v)-2)/16,0,1),L=w.load||0,wt=S_wet(w); if(w.con||(w.off||0)<.04||A<=0||(L<.04&&wt<.1)) return; const r=Math.random; hub.copy(car.p).addScaledVector(lf,w.x).addScaledVector(up,w.s).addScaledVector(fw,w.z); if(hub.y-groundNear(hub.x,hub.z)<w.r*.8) return;

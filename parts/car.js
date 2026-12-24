@@ -197,16 +197,16 @@ function buildRhino({gp,gd,gc,gg,gl,gr}){ // three-axle hauler: armoured cab, ca
   gl.poly(0xffffff,[[.66,1.13,2.985],[.96,1.18,2.66],[.955,1.06,2.665],[.655,1.02,3.0]]).poly(0xffffff,[[.66,.98,3.0],[.80,1.0,2.85],[.795,.94,2.85],[.655,.92,3.0]]);
   gr.box(0xffffff,.80,1.72,-3.11,.26,.09,.02,true).box(0xffffff,.80,1.88,-3.09,.26,.04,.02,true); gd.box(G,0,.86,-3.12,1.9,.14,.10).bar(K,[.80,.86,-3.10],[.80,1.60,-3.06],.03);
 }
-/* wheels: [half track, z, radius, tyre width scale]; bp: body contact points of the left half; sph: collision spheres along the body */
+/* wheels: [half track, z, radius, tyre width scale]; bp: body contact points of the left half; pan: fenders and body outlines that stop flying water (water.js); sph: collision spheres along the body */
 const SPECS=[
  {id:'scorpion',half:[1.12,2.3],dirt:[.42,1.75],dive:1,name:'Скорпион',ws:[[1.31,1.02],[1.80,.12],.55],cab:[[-1.2,.62,1.22,1.76],[.82,.46,.95,.08]],M:1300,I:[1900,2200,900],P:310000,F:12500,mu:1,drag:1,com:.74,build:buildScorpion,wheels:[[1.16,1.66,.56,1],[1.16,-1.66,.56,1]],rim:[0,6,0xd8a27c,0x3b302b,0xb2673f],cal:0xc8281a,pitch:1,cam:1,
-  bp:[[.4,.46,2.2],[.95,.5,.5],[.95,.5,-.7],[.45,.45,-2.3],[1.35,1.3,-2.3],[.8,1.1,1.8],[.55,1.8,0],[.55,1.8,-.7],[.7,1.75,-2.5],[1.36,1.25,-1]],sph:[1.55,0,-1.6],
+  bp:[[.4,.46,2.2],[.95,.5,.5],[.95,.5,-.7],[.45,.45,-2.3],[1.35,1.3,-2.3],[.8,1.1,1.8],[.55,1.8,0],[.55,1.8,-.7],[.7,1.75,-2.5],[1.36,1.25,-1]],pan:[[.84,1.44,[[-.86,.70],[-.95,1.24],[-1.50,1.50],[-2.34,1.44],[-2.40,1.26]]],[0,.66,[[2.36,.46],[2.28,1.04],[1.55,1.19],[1.02,1.31],[.12,1.80],[-.65,1.84],[-1.96,1.50]]],[0,.92,[[2.2,.44],[-2.3,.44]]]],sph:[1.55,0,-1.6],
   heads:[[.56,1.03,2.14,1],[.47,.95,2.22,.5],[.1,1.83,.08,.4],[.3,1.83,.08,.4]],tails:[[1.12,1.42,-2.5,1],[.69,1.53,-2.74,.7]],flame:[.2,1.04,-2.75],ant:[-.68,1.52,-1.75],tower:[.50,.62],ix:.33,stat:[.80,.74,.62]},
  {id:'viper',half:[1.0,2.25],dirt:[.42,1.65],dive:.85,name:'Гадюка',ws:[[1.19,.74],[1.43,.50],.325],cab:[[-.60,.50,1.0,1.76],[.62,.35,.64,.06]],M:920,I:[1250,1450,620],P:262000,F:10800,mu:1.06,drag:.74,com:.70,build:buildViper,wheels:[[1.06,1.72,.50,.82],[1.14,-1.46,.60,1.12]],rim:[1,7,0xc9ced6,0x23262b,0xb9c41f],cal:0xc9d21e,pitch:1.24,cam:.94,
-  bp:[[.24,.5,2.35],[.78,.58,2.1],[.85,.5,.3],[.8,.5,-.7],[.42,.58,-2.05],[.38,1.78,-.3],[.98,1.95,-2.3],[.5,1.1,-1.8]],sph:[1.5,0,-1.5],
+  bp:[[.24,.5,2.35],[.78,.58,2.1],[.85,.5,.3],[.8,.5,-.7],[.42,.58,-2.05],[.38,1.78,-.3],[.98,1.95,-2.3],[.5,1.1,-1.8]],pan:[[0,.40,[[2.44,.48],[2.45,.74],[1.40,1.0],[.74,1.19],[.50,1.43]]],[0,.70,[[2.3,.46],[-2.05,.50]]]],sph:[1.5,0,-1.5],
   heads:[[.29,.76,2.10,1],[.13,1.86,.12,.5]],tails:[[.98,2.08,-2.66,1],[0,.62,-2.18,.9]],flame:[.34,1.27,-2.52],ant:[-.42,1.22,-1.95],tower:[.38,.52],ix:.30,stat:[.96,.95,.34]},
  {id:'rhino',rearSteer:.42,half:[1.2,3.0],dirt:[.55,2.35],dive:1.05,name:'Носорог',ws:[[1.72,2.22],[2.36,1.72],.66],cab:[[.62,.9,1.6,2.34],[.98,.66,2.06,1.62]],M:2500,I:[5600,6400,2100],P:470000,F:22500,mu:.98,drag:1.75,com:1.0,build:buildRhino,wheels:[[1.27,2.14,.64,1.15],[1.27,-.78,.64,1.15],[1.27,-2.22,.64,1.15]],rim:[2,8,0xc8c4ba,0x4c4f52,0xd06a1a],cal:0xe07a1c,pitch:.74,cam:1.3,
-  bp:[[.6,.6,3.0],[1.0,.7,2.5],[1.05,.7,.8],[.8,.74,-.8],[.8,.74,-3.0],[1.5,1.7,2.0],[1.5,1.7,-2.6],[.8,2.4,1.5],[.76,2.52,.3],[.95,2.12,-2.8]],sph:[2.2,.6,-1.0,-2.5],
+  bp:[[.6,.6,3.0],[1.0,.7,2.5],[1.05,.7,.8],[.8,.74,-.8],[.8,.74,-3.0],[1.5,1.7,2.0],[1.5,1.7,-2.6],[.8,2.4,1.5],[.76,2.52,.3],[.95,2.12,-2.8]],pan:[[.97,1.54,[[2.96,1.36],[2.49,1.70],[1.92,1.75],[1.46,1.63],[1.22,1.20]]],[.97,1.54,[[-.02,1.16],[-.31,1.62],[-.71,1.73],[-2.49,1.73],[-2.90,1.58],[-3.10,1.20]]],[0,1.0,[[3.10,.60],[3.06,1.20],[2.78,1.56],[2.22,1.72],[1.72,2.36],[.70,2.42],[.55,1.60],[-3.10,1.62]]],[0,.92,[[3.0,.60],[-3.1,.72]]]],sph:[2.2,.6,-1.0,-2.5],
   heads:[[.80,1.10,2.92,1],[.73,.96,2.96,.5],[.14,2.56,1.60,.5],[.42,2.56,1.60,.5]],tails:[[.80,1.72,-3.16,1],[.80,1.88,-3.14,.55]],flame:[.98,2.80,.32],ant:[-.92,2.10,.10],tower:[.66,.66],ix:.42,stat:[.58,.62,1]}];
 // headlight glow
 const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
@@ -318,13 +318,13 @@ function smoothGlass(g){ const P=g.attributes.position.array,n=P.length/9,c=V(),
 const _col=new THREE.Color(), bodies={}; let vis=null, carId=0;
 function bodyOf(i){ if(bodies[i]) return bodies[i]; const sp=SPECS[i],o=new THREE.Group(),b={gp:new Geo,gd:new Geo,gc:new Geo,gg:new Geo,gl:new Geo,gr:new Geo}; sp.build(b);
   const mk=(g,m,sh=true)=>{const q=new THREE.Mesh(g.geo(),m);q.castShadow=q.receiveShadow=sh;o.add(q);return q};
-  const pm=mk(b.gp,mats.paint);mk(b.gd,mats.dark);mk(b.gc,mats.copper);mk({geo:()=>smoothGlass(b.gg.geo())},glass,false).renderOrder=6;mk(b.gl,lampF,false);mk(b.gr,lampR,false);
+  const pm=mk(b.gp,mats.paint);mk(b.gd,mats.dark);mk(b.gc,mats.copper);const gm=mk({geo:()=>smoothGlass(b.gg.geo())},glass,false);gm.renderOrder=6;mk(b.gl,lampF,false);mk(b.gr,lampR,false);
   o.add(new THREE.LineSegments(new THREE.EdgesGeometry(pm.geometry,8),seamM)); o.position.y=-sp.com; o.visible=false; carG.add(o);
   // wiper: pivot at the bottom centre of the windscreen, rests along its lower edge
   const [[py,pz],[ty,tz],wr]=sp.ws,l=Math.hypot(ty-py,tz-pz),u=V(0,(ty-py)/l,(tz-pz)/l),wn=V(0,-u.z,u.y),wg=new THREE.Group(),wa=new Geo;
   wa.box(BLK,wr*.58,0,.012,wr*.84,.022,.016).box(GRA,wr*.32,.004,.034,wr*.60,.016,.012).box(GRA,wr*.60,0,.026,.05,.03,.02).add(new THREE.CylinderGeometry(.026,.032,.05,8),GRA,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(0,0,.015));
   wg.add(new THREE.Mesh(wa.geo(),wipM)); wg.matrixAutoUpdate=false; wg.matrix.makeBasis(V(1,0,0),u,wn).setPosition(0,py+wn.y*.012,pz+wn.z*.012); o.add(wg);
-  return bodies[i]={o,cab:furnish(i,o),wip:wg.children[0],wu:u,glows:lampsOf(o,sp.heads,.55,0x9fc8ff).map(g=>{if(g.position.y>sp.ws[1][0]-.1)roofHalo(g,sp.ws);return g}),tails:lampsOf(o,sp.tails,.6,0xff1206),flames:both(o,sp.flame,.01,0x6fa8ff),rim:rimOf(...sp.rim)}; }
+  return bodies[i]={o,gm,cab:furnish(i,o),wip:wg.children[0],wu:u,glows:lampsOf(o,sp.heads,.55,0x9fc8ff).map(g=>{if(g.position.y>sp.ws[1][0]-.1)roofHalo(g,sp.ws);return g}),tails:lampsOf(o,sp.tails,.6,0xff1206),flames:both(o,sp.flame,.01,0x6fa8ff),rim:rimOf(...sp.rim)}; }
 function setCar(i){ carId=(i+SPECS.length)%SPECS.length; if(vis) vis.o.visible=false; vis=bodyOf(carId); vis.o.visible=true; fitCar(SPECS[carId]); rimI.geometry=vis.rim; vis.rim.setAttribute('soil',rimA); for(const I of[cupI,perI,tireI,rimI,coilI,discI,calI,uprI]) I.count=NW; for(let i=0;i<6;i++) calI.setColorAt(i,_col.set(spec.cal)); calI.instanceColor.needsUpdate=true; linkI.count=NW*LINKS; bootI.count=NW*2; ant.pv=null;
   const sp=SPECS[carId],Z=sp.wheels.map(w=>w[1]); U.uWz.value.set(Z[0],Z[1],Z[2]??Z[1]); U.uBh.value.set(...sp.dirt); U.uCb.value.set(...sp.cab[0]);U.uCw.value.set(...sp.cab[1]);U.uWp.value.set(0,sp.ws[0][0],sp.ws[0][1],sp.ws[2]);U.uWu.value.copy(vis.wu); U.uKs.value.set(sp.half[0],sp.half[1],sp.com); { const h=sp.dirt[1]/2+.15; U.uVb.value.set(sp.half[0]*1.2+.1,h*1.2,sp.half[1]*1.15,h-sp.com); } }
 

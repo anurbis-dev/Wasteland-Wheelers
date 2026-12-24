@@ -1,0 +1,20 @@
+// Driving into water: a wall of water rises ahead of the car and is seen from the cockpit, every wheel in the water throws a fountain under power, nothing passes through the fenders
+const { check, main } = require('../harness');
+main(() => check({ width: 800, height: 450 }, async ({ p, expect, log, snap }) => {
+  await p.evaluate(() => { buggy.takeOver(); });
+  // a brook across the road to run into, and a place in a lake deep enough under every wheel
+  const pond = await p.evaluate(() => { const B = buggy, wet = (x, z) => B.waterLevel(z) - B.groundAt(x, z), o = {};
+    for (let z = 500; z < 12000 && !(o.edge && o.lake); z++) { const c = B.at(z).c; if (!o.edge && B.streamsNear(z).length && wet(c, z) > .1) { let a = z; while (wet(c, a) > .02) a--; o.edge = a; }
+      if (!o.lake && B.lakeNear(z)) for (let d = -20; d <= 20 && !o.lake; d++) if ([-1.4, 0, 1.4].every(e => [-3, 0, 3, 7].every(g => { const w = wet(c + d + e, z + g); return w > .25 && w < 1.6; }))) o.lake = { x: c + d, z }; }
+    return o; });
+  log('water', JSON.stringify(pond)); if (!pond.edge || !pond.lake) return expect(false, 'no water to drive into');
+  for (const c of [0, 1, 2]) {
+    const r = await p.evaluate(([c, w]) => { const B = buggy, d = B.puffs; B.pickCar(c); B.goto(w.edge - 7); B.setCam(4); for (let i = 0; i < 20; i++) B.tick(1 / 60); const f = B.cam.position.clone().set(0, 0, 1).applyQuaternion(B.car.q); B.car.v.copy(f).multiplyScalar(16); for (const q of B.car.wheels) q.om = 16 / q.r; B.bow.n = 0; const clear = B.vis.gm.renderOrder > 8;
+      let at = 0, best = 0, V = f.clone(); for (let i = 0; i < 70; i++) { B.tick(1 / 60); let n = 0; B.cam.updateMatrixWorld(); const o = B.puffs; for (let k = 0; k < o.life.length; k++) { if (o.life[k] <= 0 || o.q[k * 4 + 3] < 5.5 || o.q[k * 4 + 3] > 7.5) continue; V.set(...o.p.slice(k * 3, k * 3 + 3)).add(B.dustO()); if (V.distanceTo(B.cam.position) < 1.5) continue; V.project(B.cam); if (V.z < 1 && Math.abs(V.x) < .8 && V.y > -.1 && V.y < 1) n++; } if (n > best) { best = n; at = i; } }
+      return { clear, bow: B.bow.n, best, at }; }, [c, pond]);
+    const jets = await p.evaluate(([w]) => { const B = buggy; B.goto(w.lake.z); B.car.p.x = w.lake.x; B.car.p.y = B.waterLevel(w.lake.z) + B.spec.com; B.setCam(0); for (let i = 0; i < 30; i++) B.tick(1 / 60); B.pan.hits = 0; B.keys.u = 1; const m = B.car.wheels.map(() => 0); for (let i = 0; i < 25; i++) { B.tick(1 / 60); B.car.wheels.forEach((q, k) => { m[k] = Math.max(m[k], q.jet || 0); }); } B.keys.u = 0; return { jet: m.map(v => +v.toFixed(2)), wet: B.car.wheels.map(q => +q.wet.toFixed(2)), hits: B.pan.hits }; }, [pond]);
+    await snap(`water-${c}`); log('car', c, JSON.stringify({ ...r, ...jets }));
+    expect(r.clear, `car ${c}: the windscreen hides the spray`); expect(r.bow > 30, `car ${c}: no wave ahead of the car`); expect(r.best > 12, `car ${c}: the wave is not seen from the cockpit`);
+    expect(jets.jet.every(v => v > .1), `car ${c}: a wheel in the water throws nothing`); if (c !== 1) expect(jets.hits > 0, `car ${c}: water does not meet the fenders`);
+  }
+}));
