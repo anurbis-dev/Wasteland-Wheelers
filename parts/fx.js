@@ -7,7 +7,7 @@ const tib=new THREE.InterleavedBuffer(trk.b,TS).setUsage(THREE.DynamicDrawUsage)
 [['position',3,0],['normal',3,3],['aux',4,6],['ta',3,10],['tb',4,13]].forEach(([n,c,o])=>tg.setAttribute(n,new THREE.InterleavedBufferAttribute(tib,c,o)));
 {const I=[];for(let k=0;k<2;k++)for(let q=0;q<TQ;q++){const b=q*4;I.push(b,b+2,b+1,b+1,b+2,b+3)}tg.setIndex(I);tg.setDrawRange(0,TQ*6)} // listed twice: drawing starts at the oldest quad, so later passes cover earlier ones
 const org=V();               // ruts and dust are stored relative to a moving origin
-const rutMat=terrainMat({bk:'bakedSh(vWP,vOc)',extra:{transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4},
+const rutMat=terrainMat({sink:true,bk:'bakedSh(vWP,vOc)',extra:{transparent:true,depthWrite:false,side:THREE.DoubleSide,polygonOffset:true,polygonOffsetFactor:-2,polygonOffsetUnits:-4},
   vpars:'attribute vec3 ta;attribute vec4 tb;varying vec3 vT;varying vec4 vB;varying vec3 vN0;varying float vLf;uniform float uTr;\n',
   // the oldest third of all tracks fades out little by little before its place is reused
   vertex:`vT=ta;vB=tb;vN0=normal;vLf=smoothstep(0.,.36,mod(float(gl_VertexID/4)-uTr,${TQ}.)/${TQ}.);`,

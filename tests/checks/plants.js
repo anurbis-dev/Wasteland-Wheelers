@@ -20,11 +20,14 @@ main(() => check({ seed: 5, width: 320, height: 200 }, async ({ p, log, expect }
     // slow frames: first the detail distances shrink, the resolution stays; fast frames bring the detail back
     const res = b.dpr, run2 = (dt, sec) => { for (let t = 0; t < sec; t += dt) b.pace(dt); return [+b.load.toFixed(2), b.dpr === res]; };
     const pace = { smooth: run2(1 / 60, 5), slow: run2(1 / 40, 14), again: run2(1 / 60, 70) };
-    return { out, veiled: +(d / (W * H) * 100).toFixed(2), pace, shade, gl: gl.getError() };
+    // the ground inside a pillar standing on the sand is marked dark, open ground beside it is not
+    const sink = (() => { for (let c = 6; c < 400; c++) for (const o of b.archesOf(c)) if (o.legs) { const e = o.legs === 1 ? 1 : o.legs, x = o.x0 + e * o.w, z = o.z + e * o.k; b.goto(z - 8); b.setCam(0); b.tick(1 / 60); b.shade(); const S = b.U.uShO.value, T = b.U.uShT.value.image, at = (X, Z) => T.data[(Math.floor((Z - S.y) * S.z * T.height) * T.width + Math.floor((X - S.x) * S.z * T.width)) * 2 + 1]; let open = 255; for (let q = 0; q < 12; q++) open = Math.min(open, at(x + 9 * Math.cos(q), z + 9 * Math.sin(q))); return [at(x, z), open]; } })();
+    return { out, sink, veiled: +(d / (W * H) * 100).toFixed(2), pace, shade, gl: gl.getError() };
   });
   for (const o of r.out) { log(JSON.stringify(o)); expect(o.missing < .3, o.name + ': plants missing from the frame'); expect(o.tri < 1.35e6, o.name + ': too many triangles'); }
   log('veiled', r.veiled, JSON.stringify(r.pace)); expect(r.veiled < .3, 'plants left out are visible');
   expect(r.pace.smooth[0] === 0 && r.pace.slow[0] === 1 && r.pace.again[0] === 0 && r.pace.slow[1] && r.pace.again[1], 'detail does not follow the frame time, or the resolution changed');
   log(JSON.stringify(r.shade)); expect(r.shade.bakes > 1 && r.shade.step > 0 && r.shade.step < .06, 'plant shadows are not renewed smoothly');
+  log('sink', JSON.stringify(r.sink)); expect(r.sink[0] > 200 && r.sink[1] === 0, 'the ground inside a pillar is not dark');
   expect(!r.gl, 'GL error');
 }));

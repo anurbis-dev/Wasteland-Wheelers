@@ -18,8 +18,8 @@ const col=()=>({value:new THREE.Color()}), vec=()=>({value:V()});
 const GIN=64, tex3=()=>{const t=new THREE.Data3DTexture(new Uint16Array(15*GIN*4),5,3,GIN);t.format=THREE.RGBAFormat;t.type=THREE.HalfFloatType;t.minFilter=t.magFilter=THREE.LinearFilter;t.wrapR=THREE.RepeatWrapping;t.needsUpdate=true;return t}, gi1=tex3(), gi2=tex3();
 const giL=new THREE.DataTexture(new Uint16Array(GIN*4),GIN,1,THREE.RGBAFormat,THREE.HalfFloatType);giL.minFilter=giL.magFilter=THREE.LinearFilter;giL.wrapS=THREE.RepeatWrapping;giL.needsUpdate=true;
 /* Soft shade map: blob shadows of trees, bushes and stones laid along the current sun direction in a 154 m window
-   around the camera. It takes over where the real shadow map fades out, so nothing lights up at that border. */
-const SHN=256, SHC=.6, shT=new THREE.DataTexture(new Uint8Array(SHN*SHN),SHN,SHN,THREE.RedFormat,THREE.UnsignedByteType); shT.minFilter=shT.magFilter=THREE.LinearFilter; shT.needsUpdate=true;
+   around the camera. The second channel marks the ground that lies inside stones, pillars and trunks. It takes over where the real shadow map fades out, so nothing lights up at that border. */
+const SHN=256, SHC=.6, shT=new THREE.DataTexture(new Uint8Array(SHN*SHN*2),SHN,SHN,THREE.RGFormat,THREE.UnsignedByteType); shT.minFilter=shT.magFilter=THREE.LinearFilter; shT.needsUpdate=true;
 const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4 vG1;varying vec3 vG2;
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
@@ -108,8 +108,9 @@ let gfxAt=1e9; function gfxZone(force){ const z=car.p.z; if(!force&&Math.abs(z-g
 const litPars=`
 #define HAS_BK
 #define HAS_PS
-float gBK=1.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
-float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;float s=texture2D(uShT,u).r,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
+float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
+float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
+  gSK=smoothstep(.10,.80,t.y+(n-.5)*.9*smoothstep(0.,.3,t.y))*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark, ragged stain where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
@@ -117,7 +118,7 @@ float sunVis(vec2 e){return smoothstep(e.x-.035,e.x+.035,uTh)*(1.-smoothstep(e.y
 vec3 headLamp(vec3 P,vec3 n){vec3 L=uHp-P;float d=length(L);L/=d;float c=dot(-L,uHd);return vec3(1.,.93,.78)*uHi*(smoothstep(.84,.985,c)+.16*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
 vec3 tailLamp(vec3 P,vec3 n){vec3 L=uTp-P;float d=length(L);L/=d;return vec3(1.,.035,.012)*uTk*smoothstep(-.3,.55,dot(L,uHd))/(1.+d*d*.13)*(max(dot(n,L),0.)*.7+.3);}\n`;
 // far: a light version for distant ground and cliffs, lit by the sun and the sky only; vend: vertex code that knows the world position
-function terrainMat(o){ const{far=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
+function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
   const m=new THREE.MeshLambertMaterial({flatShading:flat,...extra});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader=vpars+'attribute vec4 aux;attribute float occ;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+giVert+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertex).replace('#include <project_vertex>',
@@ -132,8 +133,8 @@ function terrainMat(o){ const{far=false,vend='',bk='',occ='occ',flat=false,color
         vec2 dq=vWP.xz-uSd.xz/max(abs(uSd.y),.3)*sign(uSd.y+1e-4)*vWP.y; float dl=texture2D(uN,dq*.042+uT*.0009).r*.55+texture2D(uN,dq*.15-uT*.0016).r*.45;
         reflectedLight.directDiffuse*=mix(1.,.16+1.5*smoothstep(.49,.60,dl),fst); }
       if(uHi>.01)reflectedLight.directDiffuse+=diffuseColor.rgb*headLamp(-vViewPosition,normal);
-${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}`); };
-  m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far; return m;
+${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.82,.88,.90);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
+  m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far+sink; return m;
 }
 /* big soft blotches of hue over sand and rock, tens of metres wide */
 const tintFn=`vec3 macroT(vec2 p){vec2 a=texture2D(uN,p*.0042).rg*.6+texture2D(uN,p*.0105+.37).gr*.4;float u=smoothstep(.34,.66,a.x),v=smoothstep(.36,.64,a.y);
@@ -159,7 +160,7 @@ const sandCol=`float nA=texture2D(uN,P*.011).r,nB=texture2D(uN,P*.09).r,nC=mix(t
     amp*=FLAT; float w=cos(ph)*.30*amp; vec3 g=vec3(.25*w,0.,w);
     float e=.012; float b0=texture2D(uN,P*.33).r; g.x+=(b0-texture2D(uN,P*.33+vec2(e,0.)).r)*(1.4+grav*5.)*fd; g.z+=(b0-texture2D(uN,P*.33+vec2(0.,e)).r)*(1.4+grav*5.)*fd;
     g-=cg; normal=normalize(normal+(viewMatrix*vec4(g,0.)).xyz); }`;
-const sandMat=terrainMat({bk:'bakedSh(vWP,vOc)',color:'\nvec2 P=vWP.xz;const float FLAT=1.;'+sandCol,normal:sandNor});
+const sandMat=terrainMat({sink:true,bk:'bakedSh(vWP,vOc)',color:'\nvec2 P=vWP.xz;const float FLAT=1.;'+sandCol,normal:sandNor});
 const rockCol=`
   float hy=vWP.y; vec2 wn=texture2D(uN,vec2(vWP.x+vWP.z,vWP.x-vWP.z)*.006).rg;
   float bnd=texture2D(uN,vec2(hy*.021+wn.g*.10,.37)).r, thin=texture2D(uN,vec2(hy*.15+wn.r*.2,.71)).r;
@@ -177,11 +178,11 @@ const rockCol=`
 const rockDef={bk:'mix(1.,bakedSh(vWP,vOc),.45)',flat:true,occ:'occ+.60*(1.-smoothstep(-.35,.45,position.y))',color:rockCol}, wallDef={flat:true,color:rockCol+' ',extra:{side:THREE.DoubleSide}}, rockMat=terrainMat(rockDef), wallMat=terrainMat(wallDef);
 // light versions: wide blotches come from the vertices, no ripples, craters, car shadow or grain
 const sub=(s,L)=>{for(const[a,b]of L){if(!s.includes(a)) throw Error('far material: '+a);s=s.replace(a,b)}return s}, vLod=s=>s.replace(/texture2D\(uN,([^;]*?)\)\.(rg|gr|r)/g,'textureLod(uN,$1,0.).$2');
-const sandFar=terrainMat({far:true,bk:'bakedSh(vWP,vOc)',vpars:'uniform sampler2D uN;varying vec4 vMc;\n'+vLod(tintFn),vend:'vMc=vec4(macroT(vWP.xz),textureLod(uN,vWP.xz*.011,0.).r);',pars:'varying vec4 vMc;\n',
+const sandFar=terrainMat({far:true,sink:true,bk:'bakedSh(vWP,vOc)',vpars:'uniform sampler2D uN;varying vec4 vMc;\n'+vLod(tintFn),vend:'vMc=vec4(macroT(vWP.xz),textureLod(uN,vWP.xz*.011,0.).r);',pars:'varying vec4 vMc;\n',
   color:'\nvec2 P=vWP.xz;'+sub(sandCol,[['texture2D(uN,P*.011).r','vMc.w'],[/mix\(texture2D\(uN,P\*\.8\)[^;]*;/.exec(sandCol)[0],NAV[2]+';'],['macroT(P)','vMc.rgb'],[/  vec3 cg=vec3\(0\.\);[^\n]*\n/.exec(sandCol)[0],'']])});
 const rockFarCol=sub(rockCol,[['vec2 wn=texture2D(uN,vec2(vWP.x+vWP.z,vWP.x-vWP.z)*.006).rg;','vec2 wn=vWn;'],['macroT(vWP.xz+vWP.y*.6)','vMc'],['texture2D(uN,vec2(vWP.x+vWP.z*.7,hy+vWP.z*.4)*.25).r',NAV[0]],[/grain=mix\([^;]*;/.exec(rockCol)[0],'']]),
   rockFarV={far:true,vpars:'uniform sampler2D uN;varying vec3 vMc;varying vec2 vWn;\n'+vLod(tintFn),pars:'varying vec3 vMc;varying vec2 vWn;\n',vend:'vMc=macroT(vWP.xz+vWP.y*.6);vWn=textureLod(uN,vec2(vWP.x+vWP.z,vWP.x-vWP.z)*.006,0.).rg;',color:rockFarCol},
-  rockFar=terrainMat({...rockDef,...rockFarV}), wallFar=terrainMat({...wallDef,...rockFarV}), sandMid=terrainMat({bk:'bakedSh(vWP,vOc)',color:'\nvec2 P=vWP.xz;const float FLAT=1.;'+sandCol,normal:sandNor}); // sandMid: the same sand, for strips the car shadow map does not reach
+  rockFar=terrainMat({...rockDef,...rockFarV}), wallFar=terrainMat({...wallDef,...rockFarV}), sandMid=terrainMat({sink:true,bk:'bakedSh(vWP,vOc)',color:'\nvec2 P=vWP.xz;const float FLAT=1.;'+sandCol,normal:sandNor}); // sandMid: the same sand, for strips the car shadow map does not reach
 const lodFade=`
   { float zf=aux.z; ANC if(zf!=0.){ vec2 ic=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz; float D=distance(ic,cameraPosition.xz);
     if(zf>400.) transformed*=1.-smoothstep((zf-500.)*.70,zf-500.,D);

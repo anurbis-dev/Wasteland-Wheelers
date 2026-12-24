@@ -15,7 +15,7 @@ U.uHr={value:[0,0,0,0,0,0]};
 const heapRise=`{float hk=1.-smoothstep(42.,68.,distance((modelMatrix*vec4(position,1.)).xz,uKp.xz));float bg=uT-abs(bt),bs=bt<0.?.35:.20;hk*=bg<-1.?step(0.,bt):bt<0.?1.-smoothstep(0.,bs,bg):smoothstep(0.,bs,bg);if(gl_VertexID<HPV){int q=gl_VertexID/SEC,w=q/HNN;hk*=smoothstep(0.,.42,mod(float(q-w*HNN)-uHr[w]-1.,float(HNN))/float(HNN));}vFr=clamp(fr*14.,0.,1.);transformed.y-=(max(fr,0.)+.07)*(1.-hk);}`.replace(/HNN/g,HN).replace(/HPV/g,hpV).replace(/SEC/g,4*HX);
 // everything rises out of flat ground and sinks back when its place is needed: bt is the moment it was raised, or minus the moment it goes
 // (time starts over once an hour, a moment later than now means the change is long done)
-const heapMat=terrainMat({bk:'bakedSh(vWP,vOc)',extra:{side:THREE.DoubleSide},vpars:'attribute float fr,bt;uniform vec3 uKp;uniform float uHr[6];varying float vFr;\n',vertex:heapRise,pars:'varying float vFr;\n',
+const heapMat=terrainMat({sink:true,bk:'bakedSh(vWP,vOc)',extra:{side:THREE.DoubleSide},vpars:'attribute float fr,bt;uniform vec3 uKp;uniform float uHr[6];varying float vFr;\n',vertex:heapRise,pars:'varying float vFr;\n',
   color:'\nvec2 P=vWP.xz;const float FLAT=0.;'+sandCol+'\n  float lp=texture2D(uN,P*1.7+vWP.y*2.1).b*.6+texture2D(uN,P*.62).r*.4; diffuseColor.rgb*=mix(1.,.80+.42*smoothstep(.34,.66,lp),vFr);',
   normal:'\nnormal=normalize(vNormal);'+sandNor+`\n  { float e=.012; vec2 Q=P*1.9+vWP.y*1.3; float b0=texture2D(uN,Q).b; vec3 g=vec3(b0-texture2D(uN,Q+vec2(e,0.)).b,0.,b0-texture2D(uN,Q+vec2(0.,e)).b)*1.5*vFr; normal=normalize(normal+(viewMatrix*vec4(g,0.)).xyz); }`});
 const heapM=new THREE.Mesh(hg,heapMat); // the shadow follows the same rise and sink
