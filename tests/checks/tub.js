@@ -23,7 +23,7 @@ main(() => check({ width: 320, height: 180 }, async ({ p, expect, log, snap }) =
       // something solid in the tub, as a stone or a ridge would be
       const s = new lid.constructor(lid.geometry, paint); s.position.y = -.12; s.scale.set(.9, 1, .9); s.renderOrder = .5; B.vis.o.add(s); res.solid = seen([s], -3); res.solidOpen = open(() => seen([s], -3)); B.vis.o.remove(s);
       B.look(0, 0); // lumps of mud over the passenger's place, above the sills
-      const P = B.puffs, ez = B.cam.position.z - B.car.p.z, put = () => { P.q.fill(0); for (let i = 0; i < 6; i++) { const w = B.car.p.clone().sub(B.dustO()); P.p.set([w.x - .25 - .06 * i, w.y - com + rim + .16, w.z + ez + .55 + i * .05], i * 3); P.q.set([.35, 1, .5, 9], i * 4); P.k.set([1, 0, 1], i * 3); P.r.set([0, 28, 0, 1], i * 4); } for (const k of ['at', 'q', 'r', 'kc']) dust.geometry.attributes[k].needsUpdate = true; };
+      const P = B.puffs, ez = B.cam.position.z - B.car.p.z, put = () => { P.q.fill(0); for (let i = 0; i < 6; i++) { const w = B.car.p.clone().sub(B.dustO()); P.p.set([w.x - .3 - .04 * i, w.y - com + rim + .06, w.z + ez + .5 + i * .03], i * 3); P.q.set([.6, 1, .5, 9], i * 4); P.k.set([1, 0, 1], i * 3); P.r.set([0, 28, 0, 1], i * 4); } for (const k of ['at', 'q', 'r', 'kc']) dust.geometry.attributes[k].needsUpdate = true; };
       pose(-3); put(); dust.visible = true; res.mud = seen([dust], -3); res.mudOpen = open(() => seen([dust], -3)); P.q.fill(0); dust.geometry.attributes.q.needsUpdate = true;
       res.gl = gl.getError(); return res;
     }, [c, lake]);
