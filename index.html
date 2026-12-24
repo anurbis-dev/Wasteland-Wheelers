@@ -2228,12 +2228,12 @@ function camera(dt){
   if(m==3){ shotT-=dt; if(shotT<=0){ shot=(shot+1)%5;shotT=[7,7,5,5,6][shot];snap=true;
       if(shot==3){const z=car.p.z+Math.max(14,sp*2),s=at(z);fix.set(s.c+(Math.random()<.5?1:-1)*(5.5+Math.random()*2-s.f*1.6),0,z);fix.y=groundAt(fix.x,z)+.8} }
     m=[0,10,1,11,2][shot]; }
-  if(m==0){ const CS=camS,D=(5.6+port*2.4)*CS*OPT.chase.d+sp*.04+Math.min(1.4,car.air*1.6),a=yaw+orbit;
+  if(m==0){ const CS=camS,D=(5.6+port*2.4)*CS*OPT.chase.d+sp*.04+Math.min(1.4,car.air*1.6),a=yaw+orbit+swap.side*1.35;
     gP.set(car.p.x-Math.sin(a)*D,car.p.y+(1.75+port*.9)*CS*(.4+.6*OPT.chase.d)+orbitP*3+Math.min(.8,car.air*.7),car.p.z-Math.cos(a)*D);
     inYaw(gL,0,.6+port*.2,3.5*(1-Math.min(1,Math.abs(orbit)))); base=58+port*8+sp*.62+(car.boost?9:0); kp=7+sp*.2; }
   else if(m==1){ {const CS=camS;loc(gP,(2.5+port*.9)*CS,.02,(-3.5-port*1.1)*CS); loc(gL,.6,-.05,.6);} base=56+port*12; kp=24; }
   else if(m==2){ const a=yaw+orbit+Math.sin(clock*.23)*.7; gP.set(car.p.x-Math.sin(a)*14,car.p.y+10+orbitP*6,car.p.z-Math.cos(a)*14); inYaw(gL,0,0,4); base=50+port*16; kp=4; }
-  else if(m==10){ const q=Math.sin(clock*.25)*.6; {const CS=camS;inYaw(gP,(3.5+q+port*2.6)*CS,(.42+port*.5)*CS,(5.0+q+port*4.2)*CS)}; inYaw(gL,0,0,.1); base=44+port*16; kp=10; }
+  else if(m==10){ const q=Math.sin(clock*.25)*.6; {const CS=camS,x=(3.5+q+port*2.6)*CS,z=(5.0+q+port*4.2)*CS,c=Math.cos(swap.side*1.05),s=Math.sin(swap.side*1.05);inYaw(gP,x*c+z*s,(.42+port*.5)*CS,z*c-x*s)}; inYaw(gL,0,0,.1); base=44+port*16; kp=10; }
   else { gP.copy(fix); gL.copy(car.p); base=clamp(1100/(8+gP.distanceTo(car.p)*1.5),18,58)+port*10; kp=60; }
   const want=m==0?gP.distanceTo(car.p):0; { const s=at(gP.z); const q=tunnelIn(gP.z),nw=q>-3?.72:1,cap=Math.min(s.b+6.6+Math.max(0,-q-1)*.8,s.f>.02?s.b+lerp(26,5.6,sstep(0,.6,s.f)):1e9); gP.x=s.c+clamp(gP.x-s.c,-(s.r+s.tw-2.5)*nw,(s.l+s.tw-2.5)*nw); gP.y=Math.min(gP.y,cap,archCap(gP.z)); gP.y=Math.max(gP.y,groundAt(gP.x,gP.z)+.45); }
   const cut=snap; if(snap){cp.copy(gP);ct.copy(gL);fov=base;snap=false;shake=0}
@@ -2297,13 +2297,13 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
       #include <colorspace_fragment>
     }`})); m.renderOrder=6.45;m.frustumCulled=false;scene.add(m);return m})();
 const _bm=new THREE.Matrix4(), frac=v=>v-Math.floor(v);
-function beamStep(on){ const k=GV.beam*GV.head,h=spec.heads[0]; beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on),5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
+function beamStep(on){ const k=GV.beam*GV.head,h=spec.heads[0]; beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
   beamU.uBG.value=-h[1]+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
   const c=motes.position.copy(car.p).addScaledVector(fw,8.2); c.y+=.3; beamU.uMC.value.set(frac(c.x/MOX),frac(c.y/MOY),frac(c.z/MOX)); beamU.uMO.value.copy(c).sub(car.p); }
 
 /* ================= pose the visible car ================= */
 const AZ=V(0,0,1), CASTER=.24, KPIN=V(0,Math.cos(CASTER),-Math.sin(CASTER)), FLIP=new THREE.Quaternion(0,1,0,0), _st=new THREE.Quaternion(), _u=new THREE.Quaternion(), _u2=new THREE.Quaternion(), _w=V(), _r=V(), _dn=V(); // front wheels steer about an axis leaning back, so they tip into the turn
- let inTun=0, lampOn=0;
+ let inTun=0, lampOn=0, lampK=1; // lampK: the lamps of a car being replaced go out
 /* The body squats under power and dives under braking on its own soft spring, on top of the simulated suspension.
    Wheels are shifted back by the same angle, so they stay where physics puts them and handling is unchanged. */
 const lean={a:0,v:0,f:0,pv:0,b:0,u:0,g:0}; // a: pitch, b: roll in corners
@@ -2342,11 +2342,11 @@ function pose(dt){
   flag.position.set(P.getX(7),P.getY(7)-.08,P.getZ(7)); flag.rotation.set(0,Math.PI/2+Math.sin(clock*9)*.25+Math.PI,0); flag.rotation.y=-Math.PI/2+Math.sin(clock*13)*.3;
   { arc(U.uTh.value,D9[0].d); const q=tunnelIn(car.p.z); inTun=sstep(-1,9,q); woods=damp(woods,at(cam.position.z).f,2.5,dt); U.uCar.value=damp(U.uCar.value,q>0?0:sstep(-.05,.45,clearance(car.p.x,car.p.y+.6,car.p.z,D9[0].d,1.45)+.05),10,dt); U.uCamb.value=1-.45*inTun-.10*woods; }
   // headlights fade in at dusk and inside tunnels
-  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y)); lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>s.scale.setScalar((.45+on*.9)*s.userData.k)); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
+  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>s.scale.setScalar((.45+on*.9)*s.userData.k)); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
   const br=car.brk>100||input.hand; tailK=damp(tailK,br?1:0,br?22:9,dt); lampR.color.setRGB(lerp(.36+.14*dark,1,tailK),lerp(.006,.022,tailK),lerp(.003,.008,tailK)); vis.tails.forEach(s=>{s.material.opacity=lerp(.22+.25*dark,1,tailK);s.scale.setScalar(lerp(.42,1.05,tailK)*s.userData.k)});
   U.uTk.value=(tailK*lerp(2.1,1.7,dark)+dark*.16)*GV.tail; U.uKp.value.copy(car.p);U.uKf.value.copy(fw);U.uKu.value.copy(up); U.uTp.value.copy(loc(_a,0,spec.tails[0][1]-COMY-.05,spec.tails[0][2]-.12)).applyMatrix4(cam.matrixWorldInverse); flares(dt,lampOn,br);
   vis.flames.forEach(s=>{s.scale.setScalar(car.boost?.55+Math.random()*.35:.001);s.material.color.setHex(Math.random()<.5?0x7fb0ff:0xffa050)});
-  sunL.target.position.copy(car.p); sunL.position.copy(car.p).addScaledVector(sunV,35);
+  sunL.target.position.copy(car.p); if(swap.on==1) sunL.target.position.add(_a.copy(swap.p).sub(car.p).clampLength(0,6)); sunL.position.copy(sunL.target.position).addScaledVector(sunV,35);
 }
 
 
@@ -2397,10 +2397,11 @@ for(const t of['pointerdown','pointermove','keydown','wheel','touchstart','focus
 for(const t of['pointerup','pointercancel']) addEventListener(t,e=>{fingers.delete(e.pointerId);idleT=0},true); addEventListener('blur',()=>fingers.clear());
 function idleStep(dt){ let held=fingers.size>0||demo||$('menu').classList.contains('on'); for(const k in keys) if(keys[k]) held=true; if(held){ if(idleT) wake(); idleT=0; return } if((idleT+=dt)>4) $('ui').classList.add('idle'); }
 let stuck=0,dgO=0,dgT=0;
-function dodge(dt){ // autopilot: sidestep boulders standing on the racing line
-  if((dgT-=dt)<=0){ dgT=.12; let best=1e9,want=0; const c=Math.floor(car.p.z/CH); for(let i=c;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]) if(o.kind>=2){ const dz=o.z-car.p.z; if(dz<2||dz>34||dz>best) continue; const off=o.x-sectI(Math.floor(o.z)).c,gap=o.r+2.3; if(Math.abs(off)<gap+1.2){best=dz;want=off>0?off-gap-1:off+gap+1} } dodge.w=clamp(want,-9,9); }
+function dodge(dt,Z=car.p.z){ // autopilot: sidestep boulders standing on the racing line
+  if((dgT-=dt)<=0){ dgT=.12; let best=1e9,want=0; const c=Math.floor(Z/CH); for(let i=c;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]) if(o.kind>=2){ const dz=o.z-Z; if(dz<2||dz>34||dz>best) continue; const off=o.x-sectI(Math.floor(o.z)).c,gap=o.r+2.3; if(Math.abs(off)<gap+1.2){best=dz;want=off>0?off-gap-1:off+gap+1} } dodge.w=clamp(want,-9,9); }
   return dgO=damp(dgO,dodge.w||0,3,dt); }
 function control(dt){
+  if(swap.on==1){ const sp=car.v.dot(fw),k=sstep(0,.3,swap.t); input.steer=clamp(-car.w.y*.3,-1,1); input.gas=input.nitro=0; input.brake=sp>2?k:0; input.hand=sp>2?0:1; stuck=0; car.flip=0; return } // title screen: this car gives way to the next one
   if(auto){ parked=false; const sp=Math.hypot(car.v.x,car.v.z),z=car.p.z,L=8+sp*.6,g=at(z+L),tx=g.c+2.5*Math.sin(z/43)*(1-g.sm)+dodge(dt),hd=Math.atan2(fw.x,fw.z),vd=sp>4?Math.atan2(car.v.x,car.v.z):hd,a=wrap(Math.atan2(tx-car.p.x,L)-hd-wrap(vd-hd)*.5);
     const c1=sectI(Math.floor(z+15)).c,c2=sectI(Math.floor(z+35)).c,c3=sectI(Math.floor(z+55)).c,cur=Math.abs(c1-2*c2+c3)/400, goal=clamp(Math.sqrt(4.6/(cur+.006)),10,g.sm>.6?25:21)-Math.min(6,Math.abs(car.p.x-at(z).c)*.5);
     input.steer=clamp(a*3.4-car.w.y*.15,-1,1); input.gas=clamp((goal-sp)*.35+.25,0,1); input.brake=sp>goal+4?.5:0; input.hand=0; input.nitro=0;
@@ -2522,28 +2523,41 @@ function buildMenu(){ $('o-tricks').hidden=!TRICKS; buildGfx();
 
 
 /* ================= changing the car on the title screen =================
-   The old car fades out where it drives, the new one is dropped into its place from a small height and fades in; the camera never cuts.
-   While it is half transparent the frame is drawn twice, with the car and without it, and the two pictures are mixed:
-   so the car fades as one picture, together with its shadow, lamps and their light, and nothing shows through its panels. */
-const swap={to:-1,a:1,up:0};
-const fadeT={value:null}, fadeA={value:1}, fadeS=new THREE.Scene(), fadeC=new THREE.OrthographicCamera(-1,1,1,-1,0,1);
-{ const q=new THREE.Mesh(new THREE.PlaneGeometry(2,2),new THREE.ShaderMaterial({uniforms:{t:fadeT,a:fadeA},transparent:true,depthTest:false,depthWrite:false,
-    vertexShader:'varying vec2 u;void main(){u=uv;gl_Position=vec4(position.xy,0.,1.);}',fragmentShader:'uniform sampler2D t;uniform float a;varying vec2 u;void main(){gl_FragColor=vec4(texture2D(t,u).rgb,a);}'})); q.frustumCulled=false; fadeS.add(q); }
-const swapTo=i=>{ swap.to=(i+SPECS.length)%SPECS.length; if(swap.to==carId&&swap.a>=1) swap.to=-1 }, shownCar=()=>swap.to<0?carId:swap.to;
-function swapNow(){ setCar(swap.to); swap.to=-1; OPT.car=carId; saveOpt(); showCar(); }
-function swapEnd(){ if(swap.to>=0) swapNow(); swap.a=1; swap.up=0; } // the game starts: no half measures
-const under=t=>groundAt(car.p.x+car.v.x*t,car.p.z+car.v.z*t);
-function swapStep(dt){ if(swap.to>=0||swap.a<1||swap.up) shotT=Math.max(shotT,1.5); // no change of view meanwhile
-  if(swap.to>=0){ if((swap.a-=dt/.7)<=0){ swap.a=0; swapNow(); let y=-1e9; for(const w of car.wheels){ loc(_a,w.x,0,w.z); y=Math.max(y,groundAt(_a.x,_a.z)) } y+=COMY; swap.up=1.1; car.p.y=y+swap.up; car.v.y=(under(.47)-under(0))/.47; // falls relative to the slope, so it lands at once on any ground
-    car.w.set(0,0,0); } }
-  else if(swap.a<1) swap.a=Math.min(1,swap.a+dt/.42); }
-// the camera looks at the place where the car will land, not at the falling car
-function camStep(dt){ if(!swap.up) return camera(dt); const y=car.p.y,v=car.v.y; swap.up=car.air>0?Math.min(swap.up,Math.max(0,y-COMY-under(0))):damp(swap.up,0,8,dt); if(swap.up<.01) swap.up=0; car.p.y-=swap.up; if(swap.up) car.v.y=0; camera(dt); car.p.y=y; car.v.y=v; }
-function draw(){ if(swap.a>=1){ if(fadeT.value){fadeT.value.dispose();fadeT.value=null} R.render(scene,cam); return }
-  const c=R.domElement; let t=fadeT.value; if(!t||t.image.width!=c.width||t.image.height!=c.height){ t?.dispose(); t=fadeT.value=new THREE.FramebufferTexture(c.width,c.height) }
-  if(swap.a>0){ R.render(scene,cam); R.copyFramebufferToTexture(t) }
-  const L=[carG,flM,motes],was=L.map(o=>o.visible),hi=U.uHi.value,tk=U.uTk.value,k=U.uKs.value,kx=k.x,ky=k.y; L.forEach(o=>o.visible=false); U.uHi.value=U.uTk.value=0; k.x=k.y=-99; R.render(scene,cam); L.forEach((o,i)=>o.visible=was[i]); U.uHi.value=hi;U.uTk.value=tk;k.x=kx;k.y=ky;
-  if(swap.a>0){ fadeA.value=swap.a*swap.a*(3-2*swap.a); R.autoClear=false; R.render(fadeS,fadeC); R.autoClear=true } }
+   The car brakes to a stop while the camera flies on along the road, to the side of an imaginary car that keeps the old speed (ghost).
+   As soon as the old car is out of the picture it is switched off and the new one is dropped from above the frame into the ghost's place.
+   Only one car is ever simulated and drawn, so a change costs nothing extra. */
+const swap={to:-1,on:0,t:0,up:0,side:0,p:V(),v:V(),q:new THREE.Quaternion(),yaw:0,sp:0}; // on: 1 the old car brakes, 2 the new one falls
+const swQ=new THREE.Quaternion(), swP=V(), swV=V(), swF=V(), swC=V();
+const shownCar=()=>swap.to<0?carId:swap.to;
+function swapTo(i){ swap.to=(i+SPECS.length)%SPECS.length; if(swap.on==1) return; if(!swap.on&&swap.to==carId){swap.to=-1;return}
+  if(camMode==3&&shot>2){shot=1;snap=true} // the camera standing by the road cannot fly along, and from high above there is no sky to drop a car from
+  swap.on=1;swap.t=0; swap.p.copy(car.p);swap.p.y-=swap.up;swap.up=0; swap.q.copy(car.q); swap.sp=Math.hypot(car.v.x,car.v.z); swap.yaw=swap.sp>3?Math.atan2(car.v.x,car.v.z):Math.atan2(fw.x,fw.z); swap.v.set(car.v.x,0,car.v.z); }
+function swapNow(){ setCar(swap.to); swap.to=-1; OPT.car=carId; saveOpt(); showCar(); lampK=1; }
+function swapEnd(){ if(swap.to>=0) swapNow(); swap.on=swap.up=swap.side=0; lampK=1; } // the game starts: no half measures
+function swapStep(dt){
+  swap.side=damp(swap.side,swap.on==1?1:0,swap.on==1?3.2:1.1,dt); if(!swap.on) return;
+  shotT=Math.max(shotT,2.5); swap.t+=dt; // no change of view meanwhile
+  if(swap.on==2) return; lampK=damp(lampK,0,4,dt);
+  { const sp=Math.hypot(car.v.x,car.v.z); if(sp>.3&&car.wheels.some(w=>w.con)){ const k=Math.max(0,1-sstep(0,.35,swap.t)*13*dt/sp); car.v.x*=k;car.v.z*=k; for(const w of car.wheels) w.om*=k } } // brakes harder than its tyres could: it stays about where the button was pressed
+  // the ghost follows the road as the autopilot would
+  const g=swap.p,L=8+swap.sp*.6,s=at(g.z+L),a=wrap(Math.atan2(s.c+2.5*Math.sin(g.z/43)*(1-s.sm)+dodge(dt,g.z)-g.x,L)-swap.yaw);
+  swap.yaw+=a*(1-Math.exp(-2.5*dt)); if(swap.sp<9) swap.sp=damp(swap.sp,9,1.5,dt); const sx=Math.sin(swap.yaw),sz=Math.cos(swap.yaw),y0=g.y; g.x+=sx*swap.sp*dt;g.z+=sz*swap.sp*dt;
+  const gA=groundAt(g.x+sx*1.4,g.z+sz*1.4),gB=groundAt(g.x-sx*1.4,g.z-sz*1.4); g.y=damp(g.y,Math.max((gA+gB)/2,groundAt(g.x,g.z))+COMY,9,dt); swap.v.set(sx*swap.sp,(g.y-y0)/Math.max(dt,.001),sz*swap.sp);
+  swQ.setFromAxisAngle(UP,swap.yaw).multiply(_q.setFromAxisAngle(AX,-Math.atan2(gA-gB,2.8))); swap.q.slerp(swQ,1-Math.exp(-5*dt)); }
+// is the car, with its shadow, out of the picture?
+function swapGone(){ const h=spec.half; let l=1,r=1,b=1,t=1; for(let i=0;i<12;i++){ loc(swC,(i&1?1:-1)*(h[0]+.25),i<8&&i&4?1.1:-.8,(i&2?1:-1)*(h[1]+.35)); if(i>7){ const k=Math.min(8,2/Math.max(.1,Math.abs(sunV.y))); swC.x-=sunV.x*k;swC.z-=sunV.z*k }
+    swC.applyMatrix4(cam.matrixWorldInverse); const w=Math.max(.001,-swC.z),e=cam.projectionMatrix.elements,bh=swC.z>-.1,X=(e[0]*swC.x+e[8]*swC.z)/w,Y=(e[5]*swC.y+e[9]*swC.z)/w; if(bh) continue; if(X>-1.02)l=0; if(X<1.02)r=0; if(Y>-1.02)b=0; if(Y<1.02)t=0 } return l||r||b||t }
+// height above the ghost from which the car comes into the frame
+function swapTop(){ let h=1.5; for(;h<6.5;h+=.25){ swC.copy(swap.p); swC.y+=h-COMY-.2; swC.project(cam); if(swC.y>1.05||swC.z>1) break } return h }
+function swapDrop(){ const h=swapTop(); swapNow(); car.p.copy(swap.p); car.q.copy(swap.q); car.v.copy(swap.v); car.w.set(0,0,0); car.steer=0; car.hit=0; car.air=.1;
+  let y=-1e9; for(const w of car.wheels){ w.s=w.s0-.05;w.sv=w.pv=w.sq=0;w.om=swap.sp/w.r;w.con=0; loc(_a,w.x,0,w.z); y=Math.max(y,groundAt(_a.x,_a.z)) } y+=COMY;
+  car.p.y=y+h; swap.up=h; const T=.42; car.v.y=(groundAt(car.p.x+car.v.x*T,car.p.z+car.v.z*T)-groundAt(car.p.x,car.p.z))/T-2.5; swap.on=2; swap.t=0; fw.set(0,0,1).applyQuaternion(car.q);up.copy(UP).applyQuaternion(car.q); }
+// the camera looks at the ghost, then at the place where the car will land, not at the falling car
+function camStep(dt){
+  if(swap.on==1){ const w=car.w.y,air=car.air; swP.copy(car.p);swV.copy(car.v);swQ.copy(car.q);swF.copy(fw); car.p.copy(swap.p);car.v.copy(swap.v);car.q.copy(swap.q);fw.set(0,0,1).applyQuaternion(car.q);car.w.y=0;car.air=0; camera(dt);
+    car.p.copy(swP);car.v.copy(swV);car.q.copy(swQ);fw.copy(swF);car.w.y=w;car.air=air; cam.updateMatrixWorld(); if(swap.t>.4&&(swapGone()||swap.t>4)) swapDrop(); return }
+  if(!swap.on) return camera(dt);
+  const y=car.p.y,v=car.v.y,air=car.air; swap.up=air>0?Math.min(swap.up,Math.max(0,y-COMY-groundAt(car.p.x,car.p.z))):damp(swap.up,0,8,dt); if(swap.up<.01&&swap.t>.3){swap.up=0;swap.on=0} car.p.y-=swap.up; car.v.y=0;car.air=0; camera(dt); car.p.y=y;car.v.y=v;car.air=air; }
 
 
 /* ================= HUD: speedometer, zones, tricks ================= */
@@ -2597,12 +2611,12 @@ function frame(now){
   if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
     if(n<7) return; ready=true; shadeAll(); cabWarm(); SPECS.forEach((s,i)=>bodyOf(i)); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
-  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:2.5); mirrorStep(); draw();
+  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:2.5); mirrorStep(); R.render(scene,cam);
   // adaptive resolution
   if(raw<.2){slow=lerp(slow||raw,raw,.04); if(++frames>90){ if(slow>.0235&&dpr>.8){dpr=Math.max(.8,dpr*.85);size();frames=0} } }
 }
 document.addEventListener('visibilitychange',()=>{if(au?.on)document.hidden?au.A.suspend():au.A.resume()});
-window.buggy={swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);draw()},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
+window.buggy={swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }

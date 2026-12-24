@@ -45,10 +45,11 @@ for(const t of['pointerdown','pointermove','keydown','wheel','touchstart','focus
 for(const t of['pointerup','pointercancel']) addEventListener(t,e=>{fingers.delete(e.pointerId);idleT=0},true); addEventListener('blur',()=>fingers.clear());
 function idleStep(dt){ let held=fingers.size>0||demo||$('menu').classList.contains('on'); for(const k in keys) if(keys[k]) held=true; if(held){ if(idleT) wake(); idleT=0; return } if((idleT+=dt)>4) $('ui').classList.add('idle'); }
 let stuck=0,dgO=0,dgT=0;
-function dodge(dt){ // autopilot: sidestep boulders standing on the racing line
-  if((dgT-=dt)<=0){ dgT=.12; let best=1e9,want=0; const c=Math.floor(car.p.z/CH); for(let i=c;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]) if(o.kind>=2){ const dz=o.z-car.p.z; if(dz<2||dz>34||dz>best) continue; const off=o.x-sectI(Math.floor(o.z)).c,gap=o.r+2.3; if(Math.abs(off)<gap+1.2){best=dz;want=off>0?off-gap-1:off+gap+1} } dodge.w=clamp(want,-9,9); }
+function dodge(dt,Z=car.p.z){ // autopilot: sidestep boulders standing on the racing line
+  if((dgT-=dt)<=0){ dgT=.12; let best=1e9,want=0; const c=Math.floor(Z/CH); for(let i=c;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]) if(o.kind>=2){ const dz=o.z-Z; if(dz<2||dz>34||dz>best) continue; const off=o.x-sectI(Math.floor(o.z)).c,gap=o.r+2.3; if(Math.abs(off)<gap+1.2){best=dz;want=off>0?off-gap-1:off+gap+1} } dodge.w=clamp(want,-9,9); }
   return dgO=damp(dgO,dodge.w||0,3,dt); }
 function control(dt){
+  if(swap.on==1){ const sp=car.v.dot(fw),k=sstep(0,.3,swap.t); input.steer=clamp(-car.w.y*.3,-1,1); input.gas=input.nitro=0; input.brake=sp>2?k:0; input.hand=sp>2?0:1; stuck=0; car.flip=0; return } // title screen: this car gives way to the next one
   if(auto){ parked=false; const sp=Math.hypot(car.v.x,car.v.z),z=car.p.z,L=8+sp*.6,g=at(z+L),tx=g.c+2.5*Math.sin(z/43)*(1-g.sm)+dodge(dt),hd=Math.atan2(fw.x,fw.z),vd=sp>4?Math.atan2(car.v.x,car.v.z):hd,a=wrap(Math.atan2(tx-car.p.x,L)-hd-wrap(vd-hd)*.5);
     const c1=sectI(Math.floor(z+15)).c,c2=sectI(Math.floor(z+35)).c,c3=sectI(Math.floor(z+55)).c,cur=Math.abs(c1-2*c2+c3)/400, goal=clamp(Math.sqrt(4.6/(cur+.006)),10,g.sm>.6?25:21)-Math.min(6,Math.abs(car.p.x-at(z).c)*.5);
     input.steer=clamp(a*3.4-car.w.y*.15,-1,1); input.gas=clamp((goal-sp)*.35+.25,0,1); input.brake=sp>goal+4?.5:0; input.hand=0; input.nitro=0;

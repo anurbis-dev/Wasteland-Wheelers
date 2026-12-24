@@ -1,6 +1,6 @@
 /* ================= pose the visible car ================= */
 const AZ=V(0,0,1), CASTER=.24, KPIN=V(0,Math.cos(CASTER),-Math.sin(CASTER)), FLIP=new THREE.Quaternion(0,1,0,0), _st=new THREE.Quaternion(), _u=new THREE.Quaternion(), _u2=new THREE.Quaternion(), _w=V(), _r=V(), _dn=V(); // front wheels steer about an axis leaning back, so they tip into the turn
- let inTun=0, lampOn=0;
+ let inTun=0, lampOn=0, lampK=1; // lampK: the lamps of a car being replaced go out
 /* The body squats under power and dives under braking on its own soft spring, on top of the simulated suspension.
    Wheels are shifted back by the same angle, so they stay where physics puts them and handling is unchanged. */
 const lean={a:0,v:0,f:0,pv:0,b:0,u:0,g:0}; // a: pitch, b: roll in corners
@@ -39,10 +39,10 @@ function pose(dt){
   flag.position.set(P.getX(7),P.getY(7)-.08,P.getZ(7)); flag.rotation.set(0,Math.PI/2+Math.sin(clock*9)*.25+Math.PI,0); flag.rotation.y=-Math.PI/2+Math.sin(clock*13)*.3;
   { arc(U.uTh.value,D9[0].d); const q=tunnelIn(car.p.z); inTun=sstep(-1,9,q); woods=damp(woods,at(cam.position.z).f,2.5,dt); U.uCar.value=damp(U.uCar.value,q>0?0:sstep(-.05,.45,clearance(car.p.x,car.p.y+.6,car.p.z,D9[0].d,1.45)+.05),10,dt); U.uCamb.value=1-.45*inTun-.10*woods; }
   // headlights fade in at dusk and inside tunnels
-  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y)); lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>s.scale.setScalar((.45+on*.9)*s.userData.k)); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
+  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>s.scale.setScalar((.45+on*.9)*s.userData.k)); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
   const br=car.brk>100||input.hand; tailK=damp(tailK,br?1:0,br?22:9,dt); lampR.color.setRGB(lerp(.36+.14*dark,1,tailK),lerp(.006,.022,tailK),lerp(.003,.008,tailK)); vis.tails.forEach(s=>{s.material.opacity=lerp(.22+.25*dark,1,tailK);s.scale.setScalar(lerp(.42,1.05,tailK)*s.userData.k)});
   U.uTk.value=(tailK*lerp(2.1,1.7,dark)+dark*.16)*GV.tail; U.uKp.value.copy(car.p);U.uKf.value.copy(fw);U.uKu.value.copy(up); U.uTp.value.copy(loc(_a,0,spec.tails[0][1]-COMY-.05,spec.tails[0][2]-.12)).applyMatrix4(cam.matrixWorldInverse); flares(dt,lampOn,br);
   vis.flames.forEach(s=>{s.scale.setScalar(car.boost?.55+Math.random()*.35:.001);s.material.color.setHex(Math.random()<.5?0x7fb0ff:0xffa050)});
-  sunL.target.position.copy(car.p); sunL.position.copy(car.p).addScaledVector(sunV,35);
+  sunL.target.position.copy(car.p); if(swap.on==1) sunL.target.position.add(_a.copy(swap.p).sub(car.p).clampLength(0,6)); sunL.position.copy(sunL.target.position).addScaledVector(sunV,35);
 }
 
