@@ -121,6 +121,7 @@ input[type=range]:focus-visible{outline:3px solid #fff}
 .noGauge #gauge,.noTrick #trick,.noTrick #pts,.noZone #zone{display:none}.noGauge #stats{top:16px}
 @media(max-width:560px){#top{flex-wrap:wrap;justify-content:flex-end;max-width:160px}#mOpt{grid-template-columns:1fr}#mCars{gap:6px}#ui .carB{padding:2px 6px 8px}#sheet{padding:10px 14px 14px}.carB .st{gap:4px}.carB .st svg.i{width:13px;height:13px}}
 #ui.demo #gauge,#ui.demo #stats{display:none}
+#ui #o-tricks[hidden]{display:none}
 /* tabs and the graphics panel: the panel leaves most of the scene visible while tuning */
 #tabs{display:flex;flex-wrap:wrap;gap:4px}#ui #tabs button{touch-action:manipulation;min-height:44px;padding:0 14px;background:none;font:400 16px/1.2 var(--disp);position:relative;isolation:isolate}#tabs button::before{content:"";position:absolute;inset:3px -4px;z-index:-1;background:var(--hot);-webkit-mask:var(--plate) 0 0/100% 100% no-repeat;mask:var(--plate) 0 0/100% 100% no-repeat;clip-path:inset(0 100% 0 0);transition:clip-path .45s cubic-bezier(.7,0,.2,1)}
 #ui #tabs button[aria-selected=true]{color:#fff}#tabs button[aria-selected=true]::before{clip-path:inset(0)}

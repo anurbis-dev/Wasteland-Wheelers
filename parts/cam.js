@@ -16,7 +16,9 @@ const wrap=a=>Math.atan2(Math.sin(a),Math.cos(a));
 const NOORB={o:0,p:0,d:1};
 const viewOpt=()=>camMode==0?OPT.chase:camMode==4?OPT.cab:null; // views that remember where the player looks
 function setCam(m){camMode=m;const H=viewOpt();if(H){orbit=H.o;orbitP=H.p}else if(orbitP>1.2||orbitP<-.35)orbitP=0;snap=true;shot=1;shotT=7;$('ui').classList.toggle('cab',m==4);$('bCam').innerHTML=`<svg class="i" viewBox="0 0 24 24">${CAMI[m]}</svg>`;$('bCam').setAttribute('aria-label','Камера: '+CAMS[m]);$('bCam').title='Камера: '+CAMS[m]}
+let camS=1; // the size of the car in the frame; eased when the car is changed
 function camera(dt){
+  camS=snap?spec.cam:damp(camS,spec.cam,2.5,dt);
   const sp=Math.hypot(car.v.x,car.v.z),port=clamp(1.25-cam.aspect,0,.8); clock+=dt;
   const hd=Math.atan2(fw.x,fw.z),vd=sp>3&&car.v.dot(fw)>0?Math.atan2(car.v.x,car.v.z):hd;
   const dy=wrap(hd+clamp(wrap(vd-hd),-.7,.7)*.55-yaw); yaw+=snap?dy:dy*(1-Math.exp(-(2.4+sp*.09)*dt));
@@ -27,12 +29,12 @@ function camera(dt){
   if(m==3){ shotT-=dt; if(shotT<=0){ shot=(shot+1)%5;shotT=[7,7,5,5,6][shot];snap=true;
       if(shot==3){const z=car.p.z+Math.max(14,sp*2),s=at(z);fix.set(s.c+(Math.random()<.5?1:-1)*(5.5+Math.random()*2-s.f*1.6),0,z);fix.y=groundAt(fix.x,z)+.8} }
     m=[0,10,1,11,2][shot]; }
-  if(m==0){ const CS=spec.cam,D=(5.6+port*2.4)*CS*OPT.chase.d+sp*.04+Math.min(1.4,car.air*1.6),a=yaw+orbit;
+  if(m==0){ const CS=camS,D=(5.6+port*2.4)*CS*OPT.chase.d+sp*.04+Math.min(1.4,car.air*1.6),a=yaw+orbit;
     gP.set(car.p.x-Math.sin(a)*D,car.p.y+(1.75+port*.9)*CS*(.4+.6*OPT.chase.d)+orbitP*3+Math.min(.8,car.air*.7),car.p.z-Math.cos(a)*D);
     inYaw(gL,0,.6+port*.2,3.5*(1-Math.min(1,Math.abs(orbit)))); base=58+port*8+sp*.62+(car.boost?9:0); kp=7+sp*.2; }
-  else if(m==1){ {const CS=spec.cam;loc(gP,(2.5+port*.9)*CS,.02,(-3.5-port*1.1)*CS); loc(gL,.6,-.05,.6);} base=56+port*12; kp=24; }
+  else if(m==1){ {const CS=camS;loc(gP,(2.5+port*.9)*CS,.02,(-3.5-port*1.1)*CS); loc(gL,.6,-.05,.6);} base=56+port*12; kp=24; }
   else if(m==2){ const a=yaw+orbit+Math.sin(clock*.23)*.7; gP.set(car.p.x-Math.sin(a)*14,car.p.y+10+orbitP*6,car.p.z-Math.cos(a)*14); inYaw(gL,0,0,4); base=50+port*16; kp=4; }
-  else if(m==10){ const q=Math.sin(clock*.25)*.6; {const CS=spec.cam;inYaw(gP,(3.5+q+port*2.6)*CS,(.42+port*.5)*CS,(5.0+q+port*4.2)*CS)}; inYaw(gL,0,0,.1); base=44+port*16; kp=10; }
+  else if(m==10){ const q=Math.sin(clock*.25)*.6; {const CS=camS;inYaw(gP,(3.5+q+port*2.6)*CS,(.42+port*.5)*CS,(5.0+q+port*4.2)*CS)}; inYaw(gL,0,0,.1); base=44+port*16; kp=10; }
   else { gP.copy(fix); gL.copy(car.p); base=clamp(1100/(8+gP.distanceTo(car.p)*1.5),18,58)+port*10; kp=60; }
   const want=m==0?gP.distanceTo(car.p):0; { const s=at(gP.z); const q=tunnelIn(gP.z),nw=q>-3?.72:1,cap=Math.min(s.b+6.6+Math.max(0,-q-1)*.8,s.f>.02?s.b+lerp(26,5.6,sstep(0,.6,s.f)):1e9); gP.x=s.c+clamp(gP.x-s.c,-(s.r+s.tw-2.5)*nw,(s.l+s.tw-2.5)*nw); gP.y=Math.min(gP.y,cap,archCap(gP.z)); gP.y=Math.max(gP.y,groundAt(gP.x,gP.z)+.45); }
   const cut=snap; if(snap){cp.copy(gP);ct.copy(gL);fov=base;snap=false;shake=0}
