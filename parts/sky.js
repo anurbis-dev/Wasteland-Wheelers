@@ -200,6 +200,8 @@ const thick=`
    a margin, w: its centre above car.p), and the point has to be in front of it. Wherever the car is in the frame, nothing else opens up.
    Besides that, what almost touches the lens (NEARL) goes away: it matters when the camera flies into the crown of a tree.
    For the same reason plants also open up along a cylinder from the lens to the car.
+   A loose stone (STONECUT) opens only when it really hides the car: it looks about as big as the car from the lens
+   and its top reaches the line of sight to the middle of the car.
    A trunk (SOLIDCUT) gets the same opening, but never shows its dark inside through it: its far wall is not drawn near the lens. */
 const cutPars=`uniform vec4 uVb;
 float tearN(vec3 Q){return textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;}
@@ -208,7 +210,11 @@ const nearCut=`
   #ifdef NEARCUT
   { vec3 Q=vWP,vs=cross(uKu,uKf),vc=cameraPosition-uKp-uKu*uVb.w,vd=Q-cameraPosition; float L=length(vd);
     vec3 a0=vec3(dot(vc,vs),dot(vc,uKu),dot(vc,uKf))/uVb.xyz,b0=vec3(dot(vd,vs),dot(vd,uKu),dot(vd,uKf))/uVb.xyz; // the box becomes a unit ball
-    float tc=-dot(a0,b0)/dot(b0,b0),o=(1.-smoothstep(.75,3.1,length(a0+b0*max(tc,0.))))*smoothstep(0.,.5,(tc-1.)*length(b0)); o=max(o,1.-smoothstep(NEARL*.33,NEARL,L));
+    float tc=-dot(a0,b0)/dot(b0,b0),o=(1.-smoothstep(.75,3.1,length(a0+b0*max(tc,0.))))*smoothstep(0.,.5,(tc-1.)*length(b0)),nl=1.-smoothstep(NEARL*.33,NEARL,L);
+    #ifdef STONECUT
+    o*=vCv.x; nl*=vCv.y;
+    #endif
+    o=max(o,nl);
     #ifdef SOLIDCUT
     float ax=clamp(-dot(vd,vc)/dot(vc,vc),0.,1.); o=max(o,(1.-smoothstep(.7,2.6,length(vd+vc*ax)))*smoothstep(0.,.5,(tc-1.)*length(b0))); // a cylinder from the lens to the car
     if(vSol>.5&&dot(normalize(vNormal),normalize(vViewPosition))<-.12)discard;
@@ -216,7 +222,16 @@ const nearCut=`
     if(o>0.){ float lv=clamp(log2(max(tc,1.)),0.,5.),l0=floor(lv),n=mix(tearN(Q*exp2(l0)*1.5),tearN(Q*exp2(l0)*3.),lv-l0); // the closer to the lens, the smaller the hole and the finer its edge
       n=clamp((n-.5)*3.2+.5,0.,1.); float d=n-(o*1.75-.30),a=clamp(d/max(fwidth(d),.02)+.5,0.,1.); if(a<.02||L<.4)discard; diffuseColor.a=a; } else diffuseColor.a=1.; }
   #endif`;
-const cutRock=o=>{const m=terrainMat({...o,color:o.color+nearCut,pars:cutPars}); m.defines={NEARCUT:'',NEARL:'1.0'}; m.alphaToCoverage=true; return m}, rockNear=cutRock(rockDef), wallNear=cutRock(wallDef);
+const stoneV=`
+  vCv=vec2(1.);
+  #ifdef USE_INSTANCING
+  { vec3 ic=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; float ir=length(instanceMatrix[0].xyz),ih=length(instanceMatrix[1].xyz);
+    float near=distance(uKp,cameraPosition)/max(distance(ic,cameraPosition)-ir*.5,.3); // how much bigger it looks than next to the car
+    vec3 cl=uKp+vec3(0.,uVb.w,0.)-cameraPosition; float at=clamp(dot(ic-cameraPosition,cl)/dot(cl,cl),0.,1.);
+    float over=(ic.y+ih*.95-cameraPosition.y-cl.y*at)/(uVb.y*max(at,.2)); // its top against the line of sight to the middle of the car
+    vCv=vec2(smoothstep(.75,1.05,min(ir/(uVb.x*1.2),ih/uVb.y)*near)*smoothstep(-.3,.15,over),smoothstep(.4,.8,min(ir,ih))); }
+  #endif`;
+const cutRock=(o,st)=>{const m=terrainMat({...o,color:o.color+nearCut,pars:cutPars+(st?'varying vec2 vCv;\n':''),...(st&&{vpars:'uniform vec3 uKp;uniform vec4 uVb;varying vec2 vCv;\n',vertex:stoneV})}); m.defines={NEARCUT:'',NEARL:'1.0',...(st&&{STONECUT:''})}; m.alphaToCoverage=true; return m}, rockNear=cutRock(rockDef,1), wallNear=cutRock(wallDef);
 const plantTint=`
   { vec2 wp=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz; float id=fract(sin(dot(floor(wp*7.),vec2(12.9898,78.233)))*43758.5453),i2=fract(id*17.31),
       in1=texture2D(uN,(wp+position.xz*.45+position.y*.30)*.055+.3).r, a=clamp(.5+(texture2D(uN,wp*.014).r-.5)*2.4+(id-.5)*.85+(in1-.5)*1.5,0.,1.), b=clamp(.5+(texture2D(uN,wp.yx*.023+.6).r-.5)*1.8+(i2-.5)*.95+(in1-.5)*.7,0.,1.);
