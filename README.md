@@ -77,6 +77,7 @@ npm test                 # все проверки
 npm test -- drive        # только те, в имени которых есть «drive»
 npm run shots -- 2       # снимки машины 2 в tests/out/
 node tests/tools/sunk.js 2   # фары машины 2 под водой
+node tests/tools/beams.js 2  # лучи фар машины 2 ночью
 npm run thumbs           # заново снять машины для гаража, потом npm run build
 ```
 

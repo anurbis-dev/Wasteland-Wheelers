@@ -170,17 +170,17 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
       vec3 e=mat3(viewMatrix)*ve;float l=length(e.xy),s=1.+min(l*(q.w<6.5?.10:.055),1.1);vec2 d=l>.01?e.xy/l:vec2(1.,0.);k=d*k.x*s+vec2(-d.y,d.x)*k.y/sqrt(s);}
     if(q.w<.5||wd){ // square clouds, but their centre sinks under the ground as they grow, so only a low top rolls over it; seen from above it stays in place
       float up=abs(normalize(cameraPosition-(modelMatrix*vec4(at,1.)).xyz).y); dn=max(0.,(q.w<.5?.35*vS-.62-.055*vS:.27*vS-.95))*(1.-up*up); m.xyz-=dn*viewMatrix[1].xyz; } vV=m.xyz+vec3(k,0.);gl_Position=projectionMatrix*vec4(vV,1.); vw=at-vec3(0.,dn,0.)+vec3(k,0.)*mat3(viewMatrix); vC=cameraPosition-(modelMatrix*vec4(at,1.)).xyz;if(q.y<=.002||length(vC)<vS*.10)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
+  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd,uHx;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
   float soft(float h){ if(length(vC.xz)>uHO.w)return 1.; float g=texture2D(uHT,vw.xz*uHO.z+uHO.xy).r; return smoothstep(0.,h,vw.y-g); }
   // light a cloud scatters inside the headlight cone: strong near the car, soft at the rim, brighter when looking into the lamps
-  float inBeam(){ vec3 L=vV-uHp;float d=length(L);L/=d;float c=dot(L,uHd);return uHi*(smoothstep(.80,.97,c)+.10*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
+  float inBeam(float s){ vec3 L=vV-uHp-uHx*s;float d=length(L);L/=d;float c=dot(L,normalize(uHd+normalize(uHx)*s*.15));return uHi*(smoothstep(.92,.985,c)*.85+.05*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
   void main(){
    vec2 c=pc-.5,o=vec2(c.x*ca.x+c.y*ca.y,-c.x*ca.y+c.y*ca.x); float kd=v.w; bool wd=abs(kd-5.)<.5; if(dot(o,o)>.24)discard; vec2 p=vec2(o.x*cs.x+o.y*cs.y,-o.x*cs.y+o.y*cs.x);
    if(abs(kd-8.)<.5)p.x/=.35+.65*abs(cos(vr.x*1.3+v.z*9.)); // tumbling twigs
    if(max(abs(p.x),abs(p.y))>.495)discard; if(kd<.5||wd){ vec2 e=vec2(texture2D(uN,p*.22+vec2(v.z*3.7,vr.z*.32+v.z)).r,texture2D(uN,p*.22+vec2(vr.z*.28+v.z*5.3,v.z*2.1)).g)-.5; float sw=length(p)*5.; p+=vec2(e.y,-e.x)*.42*smoothstep(2.4,.6,sw); }
    float cl=floor(vr.y+.5); // interpolation can leave 19.999 instead of 20
    vec4 t=texture2D(uAt,(p+.5+vec2(mod(cl,4.),floor(cl*.25+.01)))*vec2(.25,.125));
-   float hb=uHi>.02?inBeam():0.;
+   float hb=uHi>.02?inBeam(1.)+inBeam(-1.):0.;
    float sv=vr.w; // sunlight where this particle was raised; the sum below equals what the flat ground there receives, so dust is never darker than its sand
    // skylight + bounced light exactly as the ground shader adds them, and a share of the sun scattered into the shade under open sky
    vec3 gl=uHm*mix(.22,.72,vG1.a)+mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(.6,1.+2.*vG2.y)*uGiC; sv+=.07*(1.-sv)*vG1.a;

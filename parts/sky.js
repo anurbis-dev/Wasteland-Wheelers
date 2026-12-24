@@ -24,7 +24,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWe:{value:new THREE.Vector4(1,0,1,0)},uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWe:{value:new THREE.Vector4(1,0,1,0)},uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHx:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -108,14 +108,16 @@ let gfxAt=1e9; function gfxZone(force){ const z=car.p.z; if(!force&&Math.abs(z-g
 const litPars=`
 #define HAS_BK
 #define HAS_PS
-float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
+float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uHx,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
   gSK=clamp(t.y+(n-.5)*.22*smoothstep(0.,.5,t.y),0.,1.);gSK=gSK*gSK*(1.-smoothstep(.80,.98,max(e.x,e.y))); // faint stain that melts into the ground where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
 float sunVis(vec2 e){return smoothstep(e.x-.035,e.x+.035,uTh)*(1.-smoothstep(e.y-.035,e.y+.035,uTh));}
-vec3 headLamp(vec3 P,vec3 n){vec3 L=uHp-P;float d=length(L);L/=d;float c=dot(-L,uHd);return vec3(1.,.93,.78)*uHi*(smoothstep(.84,.985,c)+.16*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
+// one lamp of the pair: s is +1 or -1, uHx points from the middle of the car to the lamp; the axes part a little so the two pools stay apart
+float lampOne(vec3 P,vec3 n,float s){vec3 L=uHp+uHx*s-P;float d=length(L);L/=d;float c=dot(-L,normalize(uHd+normalize(uHx)*s*.15));return (smoothstep(.94,.992,c)*.95+.08*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
+vec3 headLamp(vec3 P,vec3 n){return vec3(1.,.93,.78)*uHi*(lampOne(P,n,1.)+lampOne(P,n,-1.));}
 vec3 tailLamp(vec3 P,vec3 n){vec3 L=uTp-P;float d=length(L);L/=d;return vec3(1.,.035,.012)*uTk*smoothstep(-.3,.55,dot(L,uHd))/(1.+d*d*.13)*(max(dot(n,L),0.)*.7+.3);}\n`;
 // far: a light version for distant ground and cliffs, lit by the sun and the sky only; vend: vertex code that knows the world position
 function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;

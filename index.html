@@ -467,7 +467,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWe:{value:new THREE.Vector4(1,0,1,0)},uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCm:{value:new THREE.Matrix3()},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWe:{value:new THREE.Vector4(1,0,1,0)},uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHx:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -551,14 +551,16 @@ let gfxAt=1e9; function gfxZone(force){ const z=car.p.z; if(!force&&Math.abs(z-g
 const litPars=`
 #define HAS_BK
 #define HAS_PS
-float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
+float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uHx,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
   gSK=clamp(t.y+(n-.5)*.22*smoothstep(0.,.5,t.y),0.,1.);gSK=gSK*gSK*(1.-smoothstep(.80,.98,max(e.x,e.y))); // faint stain that melts into the ground where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
 float sunVis(vec2 e){return smoothstep(e.x-.035,e.x+.035,uTh)*(1.-smoothstep(e.y-.035,e.y+.035,uTh));}
-vec3 headLamp(vec3 P,vec3 n){vec3 L=uHp-P;float d=length(L);L/=d;float c=dot(-L,uHd);return vec3(1.,.93,.78)*uHi*(smoothstep(.84,.985,c)+.16*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
+// one lamp of the pair: s is +1 or -1, uHx points from the middle of the car to the lamp; the axes part a little so the two pools stay apart
+float lampOne(vec3 P,vec3 n,float s){vec3 L=uHp+uHx*s-P;float d=length(L);L/=d;float c=dot(-L,normalize(uHd+normalize(uHx)*s*.15));return (smoothstep(.94,.992,c)*.95+.08*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
+vec3 headLamp(vec3 P,vec3 n){return vec3(1.,.93,.78)*uHi*(lampOne(P,n,1.)+lampOne(P,n,-1.));}
 vec3 tailLamp(vec3 P,vec3 n){vec3 L=uTp-P;float d=length(L);L/=d;return vec3(1.,.035,.012)*uTk*smoothstep(-.3,.55,dot(L,uHd))/(1.+d*d*.13)*(max(dot(n,L),0.)*.7+.3);}\n`;
 // far: a light version for distant ground and cliffs, lit by the sun and the sky only; vend: vertex code that knows the world position
 function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
@@ -2140,17 +2142,17 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
       vec3 e=mat3(viewMatrix)*ve;float l=length(e.xy),s=1.+min(l*(q.w<6.5?.10:.055),1.1);vec2 d=l>.01?e.xy/l:vec2(1.,0.);k=d*k.x*s+vec2(-d.y,d.x)*k.y/sqrt(s);}
     if(q.w<.5||wd){ // square clouds, but their centre sinks under the ground as they grow, so only a low top rolls over it; seen from above it stays in place
       float up=abs(normalize(cameraPosition-(modelMatrix*vec4(at,1.)).xyz).y); dn=max(0.,(q.w<.5?.35*vS-.62-.055*vS:.27*vS-.95))*(1.-up*up); m.xyz-=dn*viewMatrix[1].xyz; } vV=m.xyz+vec3(k,0.);gl_Position=projectionMatrix*vec4(vV,1.); vw=at-vec3(0.,dn,0.)+vec3(k,0.)*mat3(viewMatrix); vC=cameraPosition-(modelMatrix*vec4(at,1.)).xyz;if(q.y<=.002||length(vC)<vS*.10)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
+  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd,uHx;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
   float soft(float h){ if(length(vC.xz)>uHO.w)return 1.; float g=texture2D(uHT,vw.xz*uHO.z+uHO.xy).r; return smoothstep(0.,h,vw.y-g); }
   // light a cloud scatters inside the headlight cone: strong near the car, soft at the rim, brighter when looking into the lamps
-  float inBeam(){ vec3 L=vV-uHp;float d=length(L);L/=d;float c=dot(L,uHd);return uHi*(smoothstep(.80,.97,c)+.10*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
+  float inBeam(float s){ vec3 L=vV-uHp-uHx*s;float d=length(L);L/=d;float c=dot(L,normalize(uHd+normalize(uHx)*s*.15));return uHi*(smoothstep(.92,.985,c)*.85+.05*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
   void main(){
    vec2 c=pc-.5,o=vec2(c.x*ca.x+c.y*ca.y,-c.x*ca.y+c.y*ca.x); float kd=v.w; bool wd=abs(kd-5.)<.5; if(dot(o,o)>.24)discard; vec2 p=vec2(o.x*cs.x+o.y*cs.y,-o.x*cs.y+o.y*cs.x);
    if(abs(kd-8.)<.5)p.x/=.35+.65*abs(cos(vr.x*1.3+v.z*9.)); // tumbling twigs
    if(max(abs(p.x),abs(p.y))>.495)discard; if(kd<.5||wd){ vec2 e=vec2(texture2D(uN,p*.22+vec2(v.z*3.7,vr.z*.32+v.z)).r,texture2D(uN,p*.22+vec2(vr.z*.28+v.z*5.3,v.z*2.1)).g)-.5; float sw=length(p)*5.; p+=vec2(e.y,-e.x)*.42*smoothstep(2.4,.6,sw); }
    float cl=floor(vr.y+.5); // interpolation can leave 19.999 instead of 20
    vec4 t=texture2D(uAt,(p+.5+vec2(mod(cl,4.),floor(cl*.25+.01)))*vec2(.25,.125));
-   float hb=uHi>.02?inBeam():0.;
+   float hb=uHi>.02?inBeam(1.)+inBeam(-1.):0.;
    float sv=vr.w; // sunlight where this particle was raised; the sum below equals what the flat ground there receives, so dust is never darker than its sand
    // skylight + bounced light exactly as the ground shader adds them, and a share of the sun scattered into the shade under open sky
    vec3 gl=uHm*mix(.22,.72,vG1.a)+mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(.6,1.+2.*vG2.y)*uGiC; sv+=.07*(1.-sv)*vG1.a;
@@ -2643,11 +2645,11 @@ function lensStep(dt){ const on=OPT.lens&&camMode!=4, c=cam.position, t=ln.p; tV
 const tV=V();
 
 /* ================= headlight beams =================
-   The cone is as wide as the light headLamp() throws on the ground. Each beam is a short march through a soft cone, cut off at the ground plane under the car, so it has no hard edges.
+   One beam per lamp block, left and right, as wide at its start as the block (BR0); headLamp() lights the ground with the same pair. HBK: how far behind the lens the light on the ground converges, so it is already wide at the bumper. Each beam is a short march through a soft cone, cut off at the ground plane under the car, so it has no hard edges.
    Motes of dust hang in the world and drift on their own; only those that pass through a beam light up. */
-const BMLEN=13, BR0=.10, BR1=8.2, MOX=17, MOY=4.6;
+const BMLEN=13, BR0=.22, BR1=4.6, HBK=1.1, BTOE=.15, MOX=17, MOY=4.6;
 const beamFn=`
-  float beamD(vec3 p){ float t=p.z/${BMLEN.toFixed(1)}; if(t<0.||t>1.)return 0.; float r=length(p.xy)/mix(${BR0.toFixed(2)},${BR1.toFixed(2)},t); return smoothstep(1.,.28,r)*smoothstep(-.02,.12,t)*(1.-t)*(1.-t)*1.9/(.6+t); }`;
+  float beamD(vec3 p){ float t=p.z/${BMLEN.toFixed(1)}; if(t<0.||t>1.)return 0.; float r=length(p.xy)/mix(${BR0.toFixed(2)},${BR1.toFixed(2)},t); return smoothstep(1.,.28,r)*smoothstep(-.01,.03,t)*(1.-t)*(1.-t)*1.9/(.6+t); }`;
 const beamU={uBI:{value:0},uBP:{value:[V(),V()]},uBM:{value:new THREE.Matrix3()},uBG:{value:0},uMC:{value:V()},uMO:{value:V()},uT:U.uT,uN:U.uN,uH:{value:400}};
 const beamG=(()=>{const g=new THREE.CylinderGeometry(BR1,BR0,BMLEN,20,1,false);g.rotateX(Math.PI/2);g.translate(0,0,BMLEN/2);return g})();
 // seen from outside the march starts on the near wall of the cone, from inside it starts at the lens
@@ -2673,7 +2675,7 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
   g.setAttribute('position',BA(a,3));g.setAttribute('sd',BA(b,4));
   const m=new THREE.Points(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:beamU,
     vertexShader:`attribute vec4 sd;uniform vec3 uMC,uMO,uBP[2];uniform mat3 uBM;uniform float uT,uBI,uH,uBG;varying float vB;${beamFn}
-    float inB(vec3 p,vec3 o,float s){vec3 q=p-o;return q.y<uBG?0.:beamD(vec3(q.x-s*.035*q.z,q.y+.09*q.z,q.z));}
+    float inB(vec3 p,vec3 o,float s){vec3 q=p-o;return q.y<uBG?0.:beamD(vec3(q.x-s*${BTOE.toFixed(3)}*q.z,q.y+.09*q.z,q.z));}
     void main(){ vec3 L=vec3(${MOX.toFixed(1)},${MOY.toFixed(1)},${MOX.toFixed(1)}),w=6.2832*(sd.xyz*.10+.03);
       vec3 dr=vec3(sin(uT*w.x+sd.y*40.)+.6*sin(uT*w.y*1.7+sd.z*50.),.7*sin(uT*w.z+sd.x*60.)+.4*sin(uT*w.x*2.1+sd.w*30.),cos(uT*w.y+sd.w*40.)+.6*cos(uT*w.z*1.9+sd.x*50.))*(.16+.30*sd.w);
       vec3 e=fract(position+dr/L-uMC)-.5,rel=e*L,p=(rel+uMO)*uBM; // to the car's own axes
@@ -2686,7 +2688,7 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
     }`})); m.renderOrder=6.45;m.frustumCulled=false;scene.add(m);return m})();
 const _bm=new THREE.Matrix4(), frac=v=>v-Math.floor(v);
 function beamStep(on){ const h=spec.heads[0]; loc(_a,0,h[1]-COMY,h[2]); // the beam in the air ends at the water, and there is none from a lamp under it
-  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
+  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-BTOE:BTOE,0);beamU.uBP.value[i].copy(m.position)});
   beamU.uBG.value=Math.max(-h[1],Math.min(wet,0))+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
   const c=motes.position.copy(car.p).addScaledVector(fw,8.2); c.y+=.3; beamU.uMC.value.set(frac(c.x/MOX),frac(c.y/MOY),frac(c.z/MOX)); beamU.uMO.value.copy(c).sub(car.p); }
 
@@ -2731,7 +2733,7 @@ function pose(dt){
   flag.position.set(P.getX(7),P.getY(7)-.08,P.getZ(7)); flag.rotation.set(0,Math.PI/2+Math.sin(clock*9)*.25+Math.PI,0); flag.rotation.y=-Math.PI/2+Math.sin(clock*13)*.3;
   { arc(U.uTh.value,D9[0].d); const q=tunnelIn(car.p.z); inTun=sstep(-1,9,q); woods=damp(woods,at(cam.position.z).f,2.5,dt); U.uCar.value=damp(U.uCar.value,q>0?0:sstep(-.05,.45,clearance(car.p.x,car.p.y+.6,car.p.z,D9[0].d,1.45)+.05),10,dt); U.uCamb.value=1-.45*inTun-.10*woods; }
   // headlights fade in at dusk and inside tunnels
-  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>{s.material.opacity=1;s.scale.setScalar((.45+on*.9)*s.userData.k)}); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
+  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-HBK)).applyMatrix4(cam.matrixWorldInverse); U.uHx.value.set(spec.heads[0][0],0,0).applyQuaternion(carG.quaternion).transformDirection(cam.matrixWorldInverse).multiplyScalar(spec.heads[0][0]); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>{s.material.opacity=1;s.scale.setScalar((.45+on*.9)*s.userData.k)}); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
   const br=car.brk>100||input.hand; tailK=damp(tailK,br?1:0,br?22:9,dt); lampR.color.setRGB(lerp(.36+.14*dark,1,tailK),lerp(.006,.022,tailK),lerp(.003,.008,tailK)); vis.tails.forEach(s=>{s.material.opacity=lerp(.22+.25*dark,1,tailK);s.scale.setScalar(lerp(.42,1.05,tailK)*s.userData.k)});
   U.uTk.value=(tailK*lerp(2.1,1.7,dark)+dark*.16)*GV.tail; U.uKp.value.copy(car.p);U.uKf.value.copy(fw);U.uKu.value.copy(up); U.uTp.value.copy(loc(_a,0,spec.tails[0][1]-COMY-.05,spec.tails[0][2]-.12)).applyMatrix4(cam.matrixWorldInverse); sunkStep(lampOn); flares(dt,lampOn,br);
   vis.flames.forEach(s=>{s.scale.setScalar(car.boost?.55+Math.random()*.35:.001);s.material.color.setHex(Math.random()<.5?0x7fb0ff:0xffa050)});
