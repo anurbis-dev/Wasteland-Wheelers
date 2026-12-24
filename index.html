@@ -531,7 +531,7 @@ const litPars=`
 #define HAS_PS
 float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
-  gSK=smoothstep(0.,1.,t.y+(n-.5)*.55*smoothstep(0.,.5,t.y));gSK=gSK*mix(gSK,1.,.35)*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark stain with a wide soft edge where something stands in the ground
+  gSK=clamp(t.y+(n-.5)*.22*smoothstep(0.,.5,t.y),0.,1.);gSK=gSK*gSK*(1.-smoothstep(.80,.98,max(e.x,e.y))); // faint stain that melts into the ground where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
@@ -554,7 +554,7 @@ function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=
         vec2 dq=vWP.xz-uSd.xz/max(abs(uSd.y),.3)*sign(uSd.y+1e-4)*vWP.y; float dl=texture2D(uN,dq*.042+uT*.0009).r*.55+texture2D(uN,dq*.15-uT*.0016).r*.45;
         reflectedLight.directDiffuse*=mix(1.,.16+1.5*smoothstep(.49,.60,dl),fst); }
       if(uHi>.01)reflectedLight.directDiffuse+=diffuseColor.rgb*headLamp(-vViewPosition,normal);
-${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.82,.88,.90);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
+${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.46,.52,.54);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
   m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far+sink; return m;
 }
 /* big soft blotches of hue over sand and rock, tens of metres wide */
@@ -667,11 +667,19 @@ const plantTint=`
     vec3 bk=mix(mix(vec3(1.22,1.28,1.36),vec3(1.24,.82,.58),clamp(a*1.2-.1,0.,1.)),vec3(.52,.52,.56),i2*.75)*(.72+.56*in1);
     vColor.rgb*=mix(bk,lf,smoothstep(-.05,.09,(color.g-color.r)/(color.g+color.r+.002))); }`;
 const leafLight=`{ vec3 Ls=normalize((viewMatrix*vec4(uSd.y>0.?uSd:-uSd,0.)).xyz); float thr=pow(max(dot(normalize(vViewPosition),-Ls),0.),2.)*.55+.12; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.15,.5)*uSC*thr*sunVis(vA.xy); }`;
+/* The car presses low plants down and parts them. uPr (pressStep in grass.js) is a map of the ground around the car: g is how hard a spot
+   is pressed, ba the way out from under the body. A leaf reads it at its own root, so it moves as a whole; trunks and tall crowns stay. */
+const PRN=128, PRC=.25, pushV=`
+  { vec3 rw=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; vec2 rd=rw.xz-uKp.xz;
+    if(dot(rd,rd)<196.&&abs(rw.y-uKp.y)<6.&&!(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.)){ mat3 im=mat3(instanceMatrix); vec3 lr=transformed+stm.xyz*(1.-stm.w); float hg=lr.y*length(im[1]);
+      vec4 pt=texture2D(uPr,(rw.xz+(im*lr).xz)/${(PRN*PRC).toFixed(1)}); float pk=pt.g*(1.-smoothstep(2.4,3.6,hg))*step(-.3,hg);
+      if(pk>0.){ vec2 o=(pt.ba*255.-128.)/127.*.8*pk; o+=vec2(sin(uT*17.+rw.x*3.+lr.z*2.),cos(uT*15.+rw.z*3.+lr.x*2.))*.16*pk*(1.-pk)*uPw; // it trembles while it stands up again
+        vec3 w=vec3(o.x,0.,o.y)*smoothstep(0.,.7,hg); transformed+=vec3(dot(im[0],w)/dot(im[0],im[0]),0.,dot(im[2],w)/dot(im[2],im[2])); transformed.y*=1.-.80*pk; } } }`;
 // the phase of the sway repeats every 256 m, the step in which the origin of the plant pools moves
-const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
+const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN,uPr;uniform vec3 uKp;uniform float uPw;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
   { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+(ip.x+ip.z)*.4908739;
-    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
+    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`+pushV};
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
@@ -1792,7 +1800,7 @@ function shBegin(){ const d=cam.getWorldDirection(_a), l=Math.hypot(d.x,d.z)||1,
   shJob={x,z,L,i:0,j:0,dx:-sunV.x/h,dz:-sunV.z/h,t,e:Math.min(1+.42*t,2.8)}; }
 /* Ground covered by something that stands in it: full just inside the outline, then it fades out over SKF metres. The distance is measured in space
    to the ground as it slopes there (a plane), not on the map seen from above, so on a hillside the stain does not stretch downhill. */
-const SKF=1.5;
+const SKF=2.6;
 function shSink(q,k,x,z){ const X=q[k],Z=q[k+1],a=q[k+2],b=q[k+3],h=q[k+4],up=q[k+5],gx=q[k+6],gz=q[k+7],i0=Math.max(0,Math.ceil((X-a-SKF)/SHC-x)),i1=Math.min(SHN-1,(X+a+SKF)/SHC-x),j0=Math.max(0,Math.ceil((Z-b-SKF)/SHC-z)),j1=Math.min(SHN-1,(Z+b+SKF)/SHC-z);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){ const u=(i+x)*SHC-X,w=(j+z)*SHC-Z,y=gx*u+gz*w-up,e=Math.sqrt((u/a)**2+(w/b)**2+(y/h)**2),d=e>1?(1-1/e)*Math.sqrt(u*u+w*w+y*y):0,v=e<1?255:(1-d/SKF)*255,o=(j*SHN+i)*2+1; if(v>shBack[o]) shBack[o]=v; } }
 function shBlob(J,x,z,h,r,k){ const {dx,dz,e}=J, o=Math.min(J.t*h,17), cx=(x+dx*o)/SHC-J.x, cz=(z+dz*o)/SHC-J.z, R=r/SHC, m=R*e, i0=Math.max(0,Math.ceil(cx-m)),i1=Math.min(SHN-1,cx+m),j0=Math.max(0,Math.ceil(cz-m)),j1=Math.min(SHN-1,cz+m), q=1/(R*R),qe=q/(e*e),K=k*(1.15-.15*e);
@@ -2319,8 +2327,8 @@ function heapStep(dt){ const sp=Math.hypot(car.v.x,car.v.z);
 /* ================= grass =================
    Tufts grow only where the ground shader paints green. They are instanced per 10 m strip in random order, so drawing
    the first N of them thins the strip evenly; each tuft shrinks away at its own distance and nothing pops. */
-const GDIST=mobile?21:34, PRN=128, PRC=.25, prP=new Float32Array(PRN*PRN), prT=new THREE.DataTexture(new Uint8Array(PRN*PRN),PRN,PRN,THREE.RedFormat,THREE.UnsignedByteType);
-prT.wrapS=prT.wrapT=THREE.RepeatWrapping;prT.minFilter=prT.magFilter=THREE.LinearFilter;prT.needsUpdate=true; U.uPr={value:prT}; U.uGD={value:GDIST};
+const GDIST=mobile?21:34, prP=new Float32Array(PRN*PRN), prB=new Float32Array(PRN*PRN), prT=new THREE.DataTexture(new Uint8Array(PRN*PRN*4).fill(128),PRN,PRN,THREE.RGBAFormat,THREE.UnsignedByteType); // r: grass, g: plants, ba: which way the plants give
+prT.wrapS=prT.wrapT=THREE.RepeatWrapping;prT.minFilter=prT.magFilter=THREE.LinearFilter;prT.needsUpdate=true; U.uPr={value:prT}; U.uPw={value:0}; U.uGD={value:GDIST};
 const tuftGeo=(()=>{const g=new Leaf; for(let i=0;i<9;i++){const a=i*2.39996,q=.028*i,x=Math.cos(a)*q,z=Math.sin(a)*q,h=.62+.38*h2(i,5),l=.10+.26*h2(i,6),t=a+1.2*(h2(i,8)-.5),w=.017,c=.80+.35*h2(i,7),r=[.62*c,.66*c,.60*c],e=[1.75*c,1.62*c,1.05*c],m=[x,-.06,z],T=[x+Math.cos(t)*l,h,z+Math.sin(t)*l];
   g.tri([x-Math.sin(t)*w,-.06,z+Math.cos(t)*w],[x+Math.sin(t)*w,-.06,z-Math.cos(t)*w],T,r,r,e,[Math.cos(t)*.35,1,Math.sin(t)*.35],m,m,T)} return g.geo()})();
 const grassMat=terrainMat({bk:'bakedSh(vWP,0.)',occ:'.70*(1.-smoothstep(0.,.55,position.y))',vpars:'attribute vec4 anc;uniform sampler2D uPr;uniform float uGD;uniform vec3 uKf;\n',extra:{side:THREE.DoubleSide,vertexColors:true},normal:'normal=normalize(vNormal);',light:leafLight,
@@ -2328,15 +2336,19 @@ const grassMat=terrainMat({bk:'bakedSh(vWP,0.)',occ:'.70*(1.-smoothstep(0.,.55,p
     transformed=anc.xyz+(transformed-anc.xyz)*(1.+1.5*smoothstep(.12,.8,D/uGD)); mat3 im=mat3(instanceMatrix); float s2=dot(im[0],im[0]),p=texture2D(uPr,ow.xz/${(PRN*PRC).toFixed(1)}).r;
     vec3 wd=vec3(sin(uT*1.9+ow.x*.45+ow.z*.3)+.5*sin(uT*4.3+ow.z*1.3),0.,cos(uT*1.6+ow.z*.5))*.055*(1.-p); vec3 l=((wd+uKf*vec3(1.,0.,1.)*p*.42)*im)/s2;
     transformed.xz+=l.xz*y*y; transformed.y*=1.-.84*p; transformed*=k; }`});
-/* wheels press the grass down; it slowly stands up again */
+/* wheels press the grass down, it slowly stands up again; the body does the same to bushes and ferns (pushV in sky.js), they are back sooner */
 let prX=0,prZ=0;
-function pressStep(dt){ const cx=Math.floor(car.p.x/PRC),cz=Math.floor(car.p.z/PRC),m=PRN-1,H=PRN/2,u8=prT.image.data; if(Math.abs(cx-prX)>H||Math.abs(cz-prZ)>H) prP.fill(0);
-  else{ for(let z=Math.min(cz,prZ),e=Math.max(cz,prZ);z<e;z++){const r=((z+H)&m)*PRN;prP.fill(0,r,r+PRN)} for(let x=Math.min(cx,prX),e=Math.max(cx,prX);x<e;x++){const c=(x+H)&m;for(let j=0;j<PRN;j++)prP[j*PRN+c]=0} } prX=cx;prZ=cz;
-  const g=at(car.p.z); if(g.o<.05&&g.f<.05){ if(pressStep.z) return; pressStep.z=1 } else pressStep.z=0;
-  const k=Math.exp(-dt/3.2); for(let i=0;i<prP.length;i++) prP[i]*=k;
+function pressStep(dt){ const cx=Math.floor(car.p.x/PRC),cz=Math.floor(car.p.z/PRC),m=PRN-1,H=PRN/2,u8=prT.image.data; if(Math.abs(cx-prX)>H||Math.abs(cz-prZ)>H){ prP.fill(0);prB.fill(0) }
+  else{ for(let z=Math.min(cz,prZ),e=Math.max(cz,prZ);z<e;z++){const r=((z+H)&m)*PRN;prP.fill(0,r,r+PRN);prB.fill(0,r,r+PRN)} for(let x=Math.min(cx,prX),e=Math.max(cx,prX);x<e;x++){const c=(x+H)&m;for(let j=0;j<PRN;j++)prP[j*PRN+c]=prB[j*PRN+c]=0} } prX=cx;prZ=cz;
+  const k=Math.exp(-dt/3.2),kb=Math.exp(-dt/1.1); for(let i=0;i<prP.length;i++){prP[i]*=k;prB[i]*=kb}
   const st=(x,z,R,v)=>{ const X=x/PRC-.5,Z=z/PRC-.5,q=R/PRC; for(let j=Math.ceil(Z-q);j<=Z+q;j++)for(let i=Math.ceil(X-q);i<=X+q;i++){const d=1-((i-X)**2+(j-Z)**2)/(q*q); if(d>0){const o=(j&m)*PRN+(i&m); prP[o]=Math.max(prP[o],v*Math.min(1,d*2.2))}} };
   if(car.air<.1){ for(const w of car.wheels) if(w.con) st(w.cp.x,w.cp.z,.52,1); for(const z of[-1,0,1]) st(car.p.x+fw.x*z*spec.half[1]*.55,car.p.z+fw.z*z*spec.half[1]*.55,.9,.5); }
-  for(let i=0;i<prP.length;i++) u8[i]=prP[i]*255; prT.needsUpdate=true; }
+  U.uPw.value=damp(U.uPw.value,Math.min(1,car.v.length()/5),3,dt);
+  if(car.p.y-spec.com-groundAt(car.p.x,car.p.z)<1.2){ // the outline of the body with a soft edge E: out to the sides, forward at the nose, back at the tail
+    const E=.5,[hw,hl]=spec.half,l=Math.hypot(fw.x,fw.z)||1,fx=fw.x/l,fz=fw.z/l,q=Math.hypot(hw+E,hl+E)/PRC,X=car.p.x/PRC-.5,Z=car.p.z/PRC-.5;
+    for(let j=Math.ceil(Z-q);j<=Z+q;j++)for(let i=Math.ceil(X-q);i<=X+q;i++){ const x=(i-X)*PRC,z=(j-Z)*PRC,f=x*fx+z*fz,s=x*fz-z*fx,e=Math.min(hw+E-Math.abs(s),hl+E-Math.abs(f)); if(e<=0) continue;
+      const o=(j&m)*PRN+(i&m),v=sstep(0,E,e); if(v<prB[o]) continue; prB[o]=v; const a=clamp(s/hw*1.6,-1,1),b=clamp((Math.abs(f)-hl+.6)/.6,0,1)*Math.sign(f); u8[o*4+2]=128+127*clamp(a*fz+b*fx,-1,1); u8[o*4+3]=128+127*clamp(b*fz-a*fx,-1,1); } }
+  for(let i=0;i<prP.length;i++){u8[i*4]=prP[i]*255;u8[i*4+1]=prB[i]*255} prT.needsUpdate=true; }
 /* builds the four strips of one chunk; gs fills BE with the sun interval of a spot */
 function* growGrass(grp,ci,ox,oy,gs,out){ const z0=ci*CH,r=rng(ci*4421+SEED),M=new THREE.Matrix4(),q=new THREE.Quaternion(),p=V(),s=V(),DENS=mobile?2.3:4.6;
   for(let c=0;c<4;c++){ const sm={...at(z0+5+c*10)},wl=Math.min(27,sm.l+sm.tw*.6),wr=Math.min(27,sm.r+sm.tw*.6),n=(wl+wr)*10*DENS|0,mat=new Float32Array(n*16),A=new Float32Array(n*4),C=new Float32Array(n*3); let k=0;

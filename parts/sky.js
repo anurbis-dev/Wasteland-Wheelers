@@ -110,7 +110,7 @@ const litPars=`
 #define HAS_PS
 float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
-  gSK=smoothstep(0.,1.,t.y+(n-.5)*.55*smoothstep(0.,.5,t.y));gSK=gSK*mix(gSK,1.,.35)*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark stain with a wide soft edge where something stands in the ground
+  gSK=clamp(t.y+(n-.5)*.22*smoothstep(0.,.5,t.y),0.,1.);gSK=gSK*gSK*(1.-smoothstep(.80,.98,max(e.x,e.y))); // faint stain that melts into the ground where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
@@ -133,7 +133,7 @@ function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=
         vec2 dq=vWP.xz-uSd.xz/max(abs(uSd.y),.3)*sign(uSd.y+1e-4)*vWP.y; float dl=texture2D(uN,dq*.042+uT*.0009).r*.55+texture2D(uN,dq*.15-uT*.0016).r*.45;
         reflectedLight.directDiffuse*=mix(1.,.16+1.5*smoothstep(.49,.60,dl),fst); }
       if(uHi>.01)reflectedLight.directDiffuse+=diffuseColor.rgb*headLamp(-vViewPosition,normal);
-${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.82,.88,.90);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
+${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.46,.52,.54);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
   m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far+sink; return m;
 }
 /* big soft blotches of hue over sand and rock, tens of metres wide */
@@ -246,11 +246,19 @@ const plantTint=`
     vec3 bk=mix(mix(vec3(1.22,1.28,1.36),vec3(1.24,.82,.58),clamp(a*1.2-.1,0.,1.)),vec3(.52,.52,.56),i2*.75)*(.72+.56*in1);
     vColor.rgb*=mix(bk,lf,smoothstep(-.05,.09,(color.g-color.r)/(color.g+color.r+.002))); }`;
 const leafLight=`{ vec3 Ls=normalize((viewMatrix*vec4(uSd.y>0.?uSd:-uSd,0.)).xyz); float thr=pow(max(dot(normalize(vViewPosition),-Ls),0.),2.)*.55+.12; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.15,.5)*uSC*thr*sunVis(vA.xy); }`;
+/* The car presses low plants down and parts them. uPr (pressStep in grass.js) is a map of the ground around the car: g is how hard a spot
+   is pressed, ba the way out from under the body. A leaf reads it at its own root, so it moves as a whole; trunks and tall crowns stay. */
+const PRN=128, PRC=.25, pushV=`
+  { vec3 rw=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; vec2 rd=rw.xz-uKp.xz;
+    if(dot(rd,rd)<196.&&abs(rw.y-uKp.y)<6.&&!(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.)){ mat3 im=mat3(instanceMatrix); vec3 lr=transformed+stm.xyz*(1.-stm.w); float hg=lr.y*length(im[1]);
+      vec4 pt=texture2D(uPr,(rw.xz+(im*lr).xz)/${(PRN*PRC).toFixed(1)}); float pk=pt.g*(1.-smoothstep(2.4,3.6,hg))*step(-.3,hg);
+      if(pk>0.){ vec2 o=(pt.ba*255.-128.)/127.*.8*pk; o+=vec2(sin(uT*17.+rw.x*3.+lr.z*2.),cos(uT*15.+rw.z*3.+lr.x*2.))*.16*pk*(1.-pk)*uPw; // it trembles while it stands up again
+        vec3 w=vec3(o.x,0.,o.y)*smoothstep(0.,.7,hg); transformed+=vec3(dot(im[0],w)/dot(im[0],im[0]),0.,dot(im[2],w)/dot(im[2],im[2])); transformed.y*=1.-.80*pk; } } }`;
 // the phase of the sway repeats every 256 m, the step in which the origin of the plant pools moves
-const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
+const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN,uPr;uniform vec3 uKp;uniform float uPw;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
   { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+(ip.x+ip.z)*.4908739;
-    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
+    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`+pushV};
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
