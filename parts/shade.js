@@ -9,7 +9,7 @@ function shBegin(){ const d=cam.getWorldDirection(_a), l=Math.hypot(d.x,d.z)||1,
   shJob={x,z,L,i:0,j:0,dx:-sunV.x/h,dz:-sunV.z/h,t,e:Math.min(1+.42*t,2.8)}; }
 /* Ground covered by something that stands in it: full just inside the outline, then it fades out over SKF metres. The distance is measured in space
    to the ground as it slopes there (a plane), not on the map seen from above, so on a hillside the stain does not stretch downhill. */
-const SKF=1.5;
+const SKF=2.6;
 function shSink(q,k,x,z){ const X=q[k],Z=q[k+1],a=q[k+2],b=q[k+3],h=q[k+4],up=q[k+5],gx=q[k+6],gz=q[k+7],i0=Math.max(0,Math.ceil((X-a-SKF)/SHC-x)),i1=Math.min(SHN-1,(X+a+SKF)/SHC-x),j0=Math.max(0,Math.ceil((Z-b-SKF)/SHC-z)),j1=Math.min(SHN-1,(Z+b+SKF)/SHC-z);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){ const u=(i+x)*SHC-X,w=(j+z)*SHC-Z,y=gx*u+gz*w-up,e=Math.sqrt((u/a)**2+(w/b)**2+(y/h)**2),d=e>1?(1-1/e)*Math.sqrt(u*u+w*w+y*y):0,v=e<1?255:(1-d/SKF)*255,o=(j*SHN+i)*2+1; if(v>shBack[o]) shBack[o]=v; } }
 function shBlob(J,x,z,h,r,k){ const {dx,dz,e}=J, o=Math.min(J.t*h,17), cx=(x+dx*o)/SHC-J.x, cz=(z+dz*o)/SHC-J.z, R=r/SHC, m=R*e, i0=Math.max(0,Math.ceil(cx-m)),i1=Math.min(SHN-1,cx+m),j0=Math.max(0,Math.ceil(cz-m)),j1=Math.min(SHN-1,cz+m), q=1/(R*R),qe=q/(e*e),K=k*(1.15-.15*e);
