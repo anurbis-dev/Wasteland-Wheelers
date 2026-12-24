@@ -953,13 +953,14 @@ function* buildChunk(ci){
     for(const sd of [1,-1]) for(let j=0;j<=WR;j++){
       const z=z0+j*CH/WR,s={...at(z)},c=s.c,ft=(sd>0?s.l:s.r)+s.tw,H=sd>0?s.hl:s.hr,y0=groundAt(c+sd*ft,z),ks=Math.min(1,H/26)*(1-.68*s.f),ln=leanOf(z,sd,s.f);
       const zz=z+phase, but=2.8*Math.abs(n2(zz/19,sd*7+60)), gap=gapAt(z,sd); let a=-.2, h=-2.5;
-      const put=(a,h,rough,oc=0)=>{ const cl=gap>.02?gap*sstep(17,4,h):0; O[k]=Math.max(oc,.92*cl); const yy=y0+h, nx=rough*(1.7*n2(zz/6.5,h/5+sd*40)+.8*n2(zz/2.7,h/2.4+sd*80));
+      const put=(a,h,rough)=>{ const cl=gap>.02?gap*sstep(17,4,h):0; O[k]=.92*cl; // no baked shading on the cliffs, dark bands made the layers look torn apart; only the cleft of a brook is dark
+        const yy=y0+h, nx=rough*(1.7*n2(zz/6.5,h/5+sd*40)+.8*n2(zz/2.7,h/2.4+sd*80));
         const x=c+sd*(ft+Math.max(a+nx,-1.6)+cl*10-ln*leanK(h)), zj=z+(j>0&&j<WR?.55*n2(zz/2,h+sd*9)*rough:0);
         P[k*3]=x-ox;P[k*3+1]=yy+(rough?.5*n2(zz/4,h*3):0)-oy;P[k*3+2]=zj-z0;
         if(j%2==0){bakeSun(x-sd*1.6,yy+.8,z,D4,1.8);A[k*4]=BE[0];A[k*4+1]=BE[1]} A[k*4+2]=clamp(h/12,0,1);A[k*4+3]=s.o*sstep(16,2,h)+2*s.f;k++; };
-      put(a,h,0,.8);
+      put(a,h,0);
       for(let L=0;L<LAY;L++){ const ch=H/LAY*(.65+.7*h2(L,sd+5)), ld=((.5+2.6*h2(L,sd+15))*(1+.9*n2(zz/23,L*5+sd))+(L==1?but:0))*ks;
-        put(a,h<0?.3:h+.3,1,.72); put(a+.3,h+ch*.55,1.15,.16); h=Math.max(h,0)+ch; put(a+.5,h,1); a+=.5+ld; }
+        put(a,h<0?.3:h+.3,1); put(a+.3,h+ch*.55,1.15); h=Math.max(h,0)+ch; put(a+.5,h,1); a+=.5+ld; }
       put(a+9,h+2+3*n2(zz/16,sd*3+90),1.5); put(a+30,h+7*n2(zz/40,sd*3+95),1); put(a+95,h-14,1);
       if(j%2==0) yield; }
     for(let q=0;q<2;q++)for(let j=1;j<WR;j+=2)for(let i=0;i<WC;i++){const o=(q*WC*(WR+1)+j*WC+i)*4,w=WC*4;for(let c=0;c<2;c++)A[o+c]=(A[o-w+c]+A[o+w+c])/2}
@@ -1090,7 +1091,6 @@ function* buildChunk(ci){
     grp.userData={cast,turf,rec,sink};
     { // contact shade on the ground under stones, plants and along the cliffs
       const W=FC+1,p=flo.attributes.position.array,O=new Float32Array(W*(ROWS+1)), dab=(o,R,k)=>{ const X=o.x-ox,Z=o.z-z0; for(let j=Math.max(0,Math.ceil(Z-R)),e=Math.min(ROWS,Z+R);j<=e;j++){ const w=k*Math.min(1,j/2,(ROWS-j)/2),q=j*W; if(w>0) for(let i=0;i<=FC;i++){ const dx=p[(q+i)*3]-X; if(dx>R||dx<-R) continue; const d=1-(dx*dx+(j-Z)**2)/(R*R); if(d>0) O[q+i]=1-(1-O[q+i])*(1-w*d); } } };
-      for(let j=0;j<=ROWS;j++){const s=at(z0+j);for(let i=0;i<=FC;i++){const d=p[(j*W+i)*3]+ox-s.c;O[j*W+i]=.6*sstep(3.2,.2,(d>0?s.l:s.r)+s.tw-Math.abs(d))}}
       for(const o of list) if(o.kind==2||o.kind==5) dab(o,o.r*1.9+.5,.62); for(const o of bush) dab(o,o.s*1.5+.4,.5); for(const o of palms.flat()) dab(o,1.3+o.s,.45); trees.forEach((l,v)=>{for(const o of l) dab(o,[2.8,2.6,3.2,2.2,3.0,1.5,1.8][v],.55)}); for(const o of ferns) dab(o,o.s+.5,.32);
       flo.setAttribute('occ',BA(O,1)); }
     yield; for(let k=ci*CH/10;k<(ci+1)*CH/10;k++){giSlice(k);giLight(giSlot(k));giLight(giSlot(k));yield}
