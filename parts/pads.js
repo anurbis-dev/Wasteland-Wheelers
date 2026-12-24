@@ -75,7 +75,7 @@ function padStep(dt){
   pad.gas=Math.max(push('rt'),v('a')>.5?1:0); pad.brake=Math.max(push('lt'),v('x')>.5?1:0); pad.hand=v('b')>.5||v('lb')>.5?1:0; pad.nitro=v('rb')>.5?1:0;
   if(d.kind=='stick'){ const y=dead(s.ly,.13); pad.gas=Math.max(pad.gas,-y);pad.brake=Math.max(pad.brake,y) }
   if(auto&&(Math.abs(pad.steer)>.25||pad.gas>.2||pad.brake>.2||pad.hand||pad.nitro)) setAuto(false);
-  const rx=dead(s.rx,.16),ry=dead(s.ry,.16),I=camMode==4; if(rx||ry){ padLook=orbitHold=true; orbit-=rx*2.8*dt; if(I)orbit=clamp(orbit,-2.3,2.3); orbitP=clamp(orbitP+ry*1.5*dt,I?-.8:-.35,I?.9:1.2) } else if(padLook) padLook=orbitHold=false; }
+  const rx=dead(s.rx,.16),ry=dead(s.ry,.16); if(rx||ry){ padLook=orbitHold=true; orbitBy(rx*2.8*dt,ry*1.5*dt) } else if(padLook) padLook=orbitHold=false; }
 for(const t of['pointerdown','keydown']) addEventListener(t,()=>{ if(t=='pointerdown')$('ui').classList.remove('pad'); if(au?.on&&au.A.state=='suspended')au.A.resume() },{capture:true,passive:true}); // a gamepad button does not unlock the sound, the first touch or key does
 padInfo();
 

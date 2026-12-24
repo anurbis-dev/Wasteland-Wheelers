@@ -21,4 +21,11 @@ main(() => check({ width: 390, height: 760 }, async ({ p, expect, log }) => {
   const drag = async (dx, dy) => { await p.mouse.move(195, 250); await p.mouse.down({ button: 'middle' }); await p.mouse.move(195 + dx, 250 + dy, { steps: 12 }); await p.mouse.up({ button: 'middle' }); return seat(); };
   const s0 = await seat(), s1 = await drag(80, 5), s2 = await drag(4, -70); log('seat', JSON.stringify([s0, s1, s2]));
   expect(s1[0] > s0[0] && s1[1] === s0[1], 'a sideways drag must move the seat forward only'); expect(s2[1] > s1[1] && s2[0] === s1[0], 'an upward drag must raise the seat only'); expect(s2[2] === s0[2], 'the chase zoom changed from the cockpit');
+  // inverted camera: the mouse and the gamepad turn the other way, each axis on its own, and the choice is kept
+  const look = async () => { const m = []; for (const cam of [0, 4]) { await p.evaluate(c => { buggy.setCam(c); buggy.look(0, .1); }, cam); await p.mouse.move(195, 250); await p.mouse.down(); await p.mouse.move(235, 290, { steps: 4 }); m.push(await p.evaluate(() => [buggy.orbit[0], buggy.orbit[1] - .1])); await p.mouse.up(); }
+    m.push(await p.evaluate(() => { const B = buggy, g = { id: 'Pad (STANDARD GAMEPAD)', index: 0, mapping: 'standard', connected: true, axes: [0, 0, 1, 1], buttons: Array.from({ length: 17 }, () => ({ pressed: false, value: 0 })) }, was = navigator.getGamepads; navigator.getGamepads = () => [g]; B.look(0, .1); B.padStep(.05); B.padStep(.05); const o = [B.orbit[0], B.orbit[1] - .1]; g.axes = [0, 0, 0, 0]; B.padStep(.05); navigator.getGamepads = was; return o; }));
+    return m.map(v => v.map(x => Math.abs(x) < .01 ? '0' : x > 0 ? '+' : '-').join('')).join(' '); };
+  const flip = id => p.evaluate(i => { document.getElementById(i).click(); return [document.getElementById(i).getAttribute('aria-checked'), JSON.parse(localStorage.getItem('buggy.settings'))[i.slice(2)]].join(); }, id);
+  const l0 = await look(), fx = await flip('o-invX'), l1 = await look(), fy = await flip('o-invY'), l2 = await look(); log('look', l0, '| x', fx, l1, '| x and y', fy, l2);
+  expect(l0 === '-+ -+ -+', 'the camera turns the wrong way by default'); expect(l1 === '++ ++ ++' && l2 === '+- +- +-', 'the camera is not inverted'); expect(fx === 'true,true' && fy === 'true,true', 'the inversion is not saved');
 }));
