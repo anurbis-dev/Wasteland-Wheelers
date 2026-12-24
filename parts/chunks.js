@@ -258,8 +258,8 @@ function* buildChunk(ci){
     for(let j=0;j<=GZ;j++){const z=lk.zc-ZR+j*2*ZR/GZ,c=at(z).c;for(let i=0;i<=GX;i++){bakeSun(c+(X0+i/GX*XW)*lk.sd,lk.lvl,z,D4,1.7);SG.push([BE[0],BE[1]])} if(j%4==3) yield;}
     const sunAt=(i,j,k)=>{const u=i/4,v=j*GZ/Z,a=Math.min(GX-1,u|0),b=Math.min(GZ-1,v|0),q=(m,n)=>SG[n*(GX+1)+m][k];return lerp(lerp(q(a,b),q(a+1,b),u-a),lerp(q(a,b+1),q(a+1,b+1),u-a),v-b)};
     for(let j=0;j<=Z;j++){const z=lk.zc-ZR+j*2*ZR/Z,s={...at(z)};for(let i=0;i<=X;i++){const d=(X0+i/X*XW)*lk.sd,x=s.c+d;P.push(x-ox,lk.lvl-oy,z-z0); let r=99,pw=0; for(const h of base){const e=Math.hypot(x-h.x,Math.max(0,Math.abs(z-h.z)-h.w*.4));if(e<r){r=e;pw=h.pw}} D.push(lk.lvl-groundAt(x,z),r,pw);
-        A.push(sunAt(i,j,0),sunAt(i,j,1),0,ST?2:0);if(i<X&&j<Z){const a=j*(X+1)+i,b=a+X+1;I.push(a,b,a+1,a+1,b,b+1)}} if(j%8==7) yield;}
-    g=new THREE.BufferGeometry();g.setAttribute('position',FB(P,3));g.setAttribute('dep',FB(D,3));g.setAttribute('aux',FB(A,4));g.setIndex(I);const m=new THREE.Mesh(g,waterMat);m.renderOrder=1;grp.add(m); yield; }
+        A.push(sunAt(i,j,0),sunAt(i,j,1),lk.tur,ST?2:0);if(i<X&&j<Z){const a=j*(X+1)+i,b=a+X+1;I.push(a,b,a+1,a+1,b,b+1)}} if(j%8==7) yield;}
+    g=new THREE.BufferGeometry();g.setAttribute('position',FB(P,3));g.setAttribute('dep',FB(D,3));g.setAttribute('aux',FB(A,4));g.setIndex(I);g.computeBoundingSphere();const m=new THREE.Mesh(g,waterMat);m.renderOrder=1;m.onBeforeRender=seeWater;grp.add(m); yield; }
   { const r=rng(ci*7919+SEED),list=ledges,palms=[[],[],[]],ferns=[],broads=[],reeds=[],turf=[],pads=[],trees=Array.from({length:7},()=>[]),rim=[[],[],[]],bush=[],drape=[],fernF=[],VQ=mobile?.7:1;
     const add=(d,z,rad,kind)=>{ if(rad>.3&&gapAt(z,d>0?1:-1)>.2) return; const s=at(z),x=s.c+d,fl=kind==1?.42+r()*.2:.6+r()*.5; const y=groundAt(x,z),sl=Math.hypot(groundAt(x+.5,z)-groundAt(x-.5,z),groundAt(x,z+.5)-groundAt(x,z-.5)); list.push({x,z,y:y-(kind==2?rad*sl*.6:0),r:rad,h:rad*fl,kind,a:r()*6.28,g:s0.o*.7+2*s0.f,b:[r(),r(),r()]})};
     const {pl,sm,rk,tn,o,f:fo}=s0, wd=pl*22, quiet=Math.abs(z0)<=30?.3:1;

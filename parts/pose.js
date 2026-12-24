@@ -17,7 +17,7 @@ function pose(dt){
     const W=_w.set(sd*KO,0,0).applyQuaternion(_st); W.x+=kx;W.y+=y;W.z+=z;
     _q.copy(_st); if(sd<0) _q.multiply(FLIP); _u.copy(_q); if(f) _u.multiply(_q2.setFromAxisAngle(AX,-CASTER*sd)); uprI.setMatrixAt(i,_m.compose(_a.set(kx,y,z),_u,_s.set(1,1,1)));
     const R=_r.set(-.012,-.080,-.130*sd).applyQuaternion(_u); R.x+=kx;R.y+=y;R.z+=z; // steering rod end
-    _q.multiply(_q2.setFromAxisAngle(AX,sd*w.rot)); _m.compose(W,_q,_s.set(ws,k,k)); { const n=w.con?w.n:up,_r=_dn; _r.copy(n).negate().applyQuaternion(_u2.copy(carG.quaternion).conjugate()).applyQuaternion(_u2.copy(_q).conjugate()); tyA.setXYZW(i,_r.x*ws/k,_r.y,_r.z,w.sq/k); }
+    _q.multiply(_q2.setFromAxisAngle(AX,sd*w.rot)); _m.compose(W,_q,_s.set(ws,k,k)); { const h=_a.copy(W).applyQuaternion(carG.quaternion).add(car.p); U.uWh.value[i].set(h.x,h.y,h.z,w.r); } { const n=w.con?w.n:up,_r=_dn; _r.copy(n).negate().applyQuaternion(_u2.copy(carG.quaternion).conjugate()).applyQuaternion(_u2.copy(_q).conjugate()); tyA.setXYZW(i,_r.x*ws/k,_r.y,_r.z,w.sq/k); }
     tireI.setMatrixAt(i,_m); rimI.setMatrixAt(i,_m); discI.setMatrixAt(i,_m);
     // the caliper steers with the wheel but does not turn: behind the front axle, ahead of the rear ones, a little above
     _q.multiply(_q2.setFromAxisAngle(AX,-sd*w.rot+Math.atan2(-.42,(f?-.9:.9)*sd))); calI.setMatrixAt(i,_m.compose(W,_q,_s));
@@ -31,6 +31,7 @@ function pose(dt){
     link(linkI,b+5,bx,by,bz,tx,ty,tz,.032); link(linkI,b+7,sd*.25,yo-.12,z-.14,R.x,R.y,R.z,.016);
     { const L=Math.hypot(tx-bx,ty-by,tz-bz),D=q=>{const t=q/L;return[lerp(bx,tx,t),lerp(by,ty,t),lerp(bz,tz,t)]}; link(coilI,i,...D(.115),...D(L-.045),1); link(cupI,i,...D(L-.155),...D(L+.03),1); link(perI,i,...D(.05),...D(.13),1); }
   });
+  for(let i=NW;i<6;i++) U.uWh.value[i].w=0;
   tyA.needsUpdate=true; for(const I of[cupI,perI,tireI,rimI,discI,calI,uprI,linkI,coilI,bootI]) I.instanceMatrix.needsUpdate=true;
   // antenna: damped 2D spring driven by chassis acceleration
   iq.copy(car.q).conjugate(); t1.copy(car.v).sub(ant.pv||(ant.pv=V())).divideScalar(Math.max(dt,.004)).clampLength(0,60); ant.pv.copy(car.v); t1.addScaledVector(car.v,1.1).applyQuaternion(iq);
