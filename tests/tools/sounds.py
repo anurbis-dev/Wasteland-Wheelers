@@ -86,3 +86,10 @@ for k in (1,2):
 # wheels ploughing through water: torn splashes over a rushing stream, with gurgling below
 S=5.; wade=norm(band(grains(S,W[:3]+[W[4],swim],330,(.06,.30),(.65,1.15)),500,12000))+.45*norm(band(grains(S,flow,150,(.25,.7),(.8,1.1)),250))+.30*norm(grains(S,bub+[pour[1]],130,(.06,.22),(.6,1.1)))
 loop('wade',wade,.21)
+# tyres rolling, one loop per kind of ground. sand: a soft even rush of grains; earth: dull thuds of the tread with crumbs of clay;
+# grass: blades swishing and whipping the tyre; gravel: stones crunching and clicking under it
+step=[I('footstep_concrete',k) for k in range(5)]; peb=[norm(load(f'audio/pebble{k}.mp3')) for k in (1,2,3)]; pick=[I('impactMining',k,1.5) for k in range(5)]; S=5.
+loop('roll-sand',norm(band(grains(S,[noise(2.)],900,(.04,.18),(.8,1.2),1.),700,5200))+.55*norm(band(grains(S,snow,700,(.05,.20),(1.,1.7)),500,9000))+.22*norm(band(grains(S,snow,300,(.08,.25),(.4,.6)),90,500)),.20)
+loop('roll-dirt',norm(band(grains(S,step+grass,420,(.05,.16),(.45,.8),1.5),110,1500))+.50*norm(band(grains(S,step+snow,620,(.02,.07),(.9,1.6),2.5),1100,6000))+.25*norm(band(grains(S,[noise(2.)],500,(.05,.2),(.8,1.2)),300,3000)),.21)
+loop('roll-grass',norm(band(grains(S,grass+leaf,560,(.06,.24),(1.,1.7),1.6),1300,12000))+.35*norm(band(grains(S,grass,300,(.05,.18),(.6,.9)),200,1600)),.20)
+loop('roll-gravel',norm(band(grains(S,step+peb+gravel,1100,(.012,.05),(.8,1.6),2.5),500,9000))+.55*norm(band(grains(S,peb+pick,380,(.008,.03),(.7,1.5),3.),1200,11000))+.45*norm(band(grains(S,gravel+snow,420,(.03,.10),(.6,1.)),180,2500)),.21)
