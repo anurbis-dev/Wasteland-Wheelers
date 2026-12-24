@@ -1,0 +1,6 @@
+All source recordings are CC0 1.0 (public domain):
+- engine, impact, skid: Kenney, Starter Kit Racing (skid by Landeplage) - https://github.com/KenneyNL/Starter-Kit-Racing
+- impacts, foley, splash, stings, applause: SFX Kit by Wyzowl, npm package @fastmotion/sfx
+Surface loops (sand, gravel, water) are granular mixes of those recordings with filtered noise.
+
+music-drive, music-mood, wind, crickets, birds: synthesized for this project, no third-party samples.

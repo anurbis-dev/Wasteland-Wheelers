@@ -1,0 +1,192 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<title>Багги в красном ущелье</title>
+<meta name="claude:search" content="3D driving game demo for phones: three faceted off-road vehicles (desert buggy, open sand rail and a six-wheel hauler) with simulated suspension race through an endless, procedurally generated red sandstone canyon with rock arches, tunnels, plains, palm oases, cascading waterfalls and a day and night cycle. The player picks a car, steers by touch or keyboard, scores tricks, switches cameras and adjusts music, effects and display settings. Off-road racing prototype, dune buggy simulator, three.js.">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Dela+Gothic+One&family=Exo+2:ital,wght@0,600;0,800;1,800;1,900&display=swap" rel="stylesheet">
+<style>
+:root{--sand:#ffe6cf;--ink:#2a0d06;--hot:#ff5a1f;--sun:#ffb52e;--disp:"Dela Gothic One","Exo 2",system-ui,sans-serif}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html,body{margin:0;height:100%;overflow:hidden;background:#b5603c;color:var(--sand);font:600 16px/1.3 "Exo 2",system-ui,sans-serif;touch-action:none;user-select:none;-webkit-user-select:none;overscroll-behavior:none}
+canvas#view{position:fixed;inset:0;width:100%;height:100%;display:block}
+#vig{position:fixed;inset:0;pointer-events:none;background:radial-gradient(ellipse at 50% 45%,transparent 55%,rgba(30,6,3,.45))}
+#ui{position:fixed;inset:0;pointer-events:none}
+#ui button{pointer-events:auto;touch-action:none;border:0;padding:0;cursor:pointer;color:var(--sand);display:grid;place-items:center}
+#ui button:focus-visible{outline:3px solid #fff;outline-offset:2px}
+svg.i{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+svg.i .f{fill:currentColor;stroke:none}
+#gauge{position:absolute;left:10px;top:10px;width:132px;height:132px}
+#gauge canvas{width:100%;height:100%;display:block}
+#kmh{position:absolute;left:0;right:0;top:41px;text-align:center;font:italic 900 42px/1 "Exo 2",sans-serif;letter-spacing:-.02em;font-variant-numeric:tabular-nums;text-shadow:0 2px 10px rgba(40,8,2,.8)}
+#unit{position:absolute;left:0;right:0;top:82px;text-align:center;font:italic 800 13px/1 "Exo 2",sans-serif;opacity:.85}
+#stats{position:absolute;left:18px;top:146px;font:italic 800 16px/1.35 "Exo 2",sans-serif;font-variant-numeric:tabular-nums;text-shadow:0 1px 6px rgba(40,8,2,.8)}
+#pts{color:var(--sun);font-size:20px}
+#top{position:absolute;right:12px;top:12px;display:flex;gap:8px}
+#top button{width:46px;height:46px;transform:skewX(-8deg);border-radius:10px;background:rgba(42,13,6,.66)}
+#top button svg{transform:skewX(8deg)}
+#top button[aria-pressed=true]{background:var(--sun);color:var(--ink)}
+#stick{position:absolute;left:22px;bottom:30px;width:156px;height:66px;border-radius:33px;background:rgba(42,13,6,.5);border:2px solid rgba(255,230,207,.35)}
+#stick::before,#stick::after{content:"";position:absolute;top:50%;width:11px;height:11px;margin-top:-6px;border:solid var(--sand);border-width:3px 0 0 3px;opacity:.7}
+#stick::before{left:16px;transform:rotate(-45deg)}#stick::after{right:16px;transform:rotate(135deg)}
+#knob{position:absolute;left:50%;top:50%;width:54px;height:54px;margin:-27px;border-radius:50%;background:var(--sand);color:var(--ink);display:grid;place-items:center;z-index:1}
+#knob svg{width:36px;height:36px}
+#pedals{position:absolute;right:20px;bottom:26px;display:flex;gap:12px;align-items:flex-end}
+#pedals button{position:relative;border-radius:18px;background:rgba(42,13,6,.62);border:2px solid rgba(255,230,207,.35);overflow:hidden}
+#pedals svg{width:40px;height:40px;position:relative}
+#gas{width:82px;height:112px}#brake{width:74px;height:80px}
+#pedals #nitro{position:absolute;right:0;bottom:126px;width:82px;height:62px}
+#pedals #hand{display:none;position:absolute;right:94px;bottom:92px;width:74px;height:62px}#pedals #hand svg{width:34px;height:34px}
+@media (any-pointer:coarse){#pedals #hand{display:grid}}
+#gauge,#stats,#top,#stick,#pedals,#zone,#trick{transition:opacity .2s}#zone{transition:transform .5s cubic-bezier(.2,.9,.3,1),opacity .2s}
+#ui.cab #gauge{display:none}#ui.cab #stats{top:12px}
+#ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
+#nitro i{position:absolute;left:0;bottom:0;height:100%;width:100%;background:linear-gradient(90deg,#d8380c,var(--sun));opacity:.55;transform-origin:left}
+#pedals button.on{background:var(--hot);border-color:var(--sand)}
+/* trick announcement */
+#trick{position:absolute;left:0;right:0;top:20%;display:grid;justify-items:center;visibility:hidden;filter:drop-shadow(0 8px 18px rgba(30,5,0,.5))}
+#trick.on{visibility:visible}
+#trick .slab{position:relative;transform:skewX(-12deg);background:var(--ink);padding:10px 34px 12px;overflow:hidden;border-bottom:6px solid var(--hot)}
+#trick .slab::before{content:"";position:absolute;inset:0 auto 0 0;width:14px;background:repeating-linear-gradient(135deg,var(--sun) 0 8px,var(--ink) 8px 16px)}
+#trick .slab::after{content:"";position:absolute;inset:0;background:linear-gradient(100deg,transparent 40%,rgba(255,255,255,.55) 50%,transparent 60%);transform:translateX(-110%)}
+#tName{display:block;font:400 clamp(26px,8vw,54px)/1.1 var(--disp);text-align:center;background:linear-gradient(#fff3df 20%,#ffb52e 62%,#ff5a1f);-webkit-background-clip:text;background-clip:text;color:transparent}
+#tRow{display:flex;transform:skewX(-12deg);margin-top:-2px}
+#tRow b{padding:5px 18px;font:italic 900 24px/1.2 "Exo 2",sans-serif;font-variant-numeric:tabular-nums}
+#tVal{background:var(--sand);color:var(--ink)}#tPts{background:var(--hot);color:#fff}#tMul{background:var(--sun);color:var(--ink)}#tMul:empty{display:none}
+#tStars{display:flex;gap:4px;height:34px;margin-bottom:4px}#tStars svg{width:32px;height:32px;fill:var(--sun);stroke:var(--ink);stroke-width:1.6}
+.on .slab{animation:slam .42s cubic-bezier(.2,1.5,.4,1) both,out .3s 1.9s ease-in forwards}
+.on .slab::after{animation:shine .7s .3s ease-out both}
+.on #tRow{animation:slide .4s .16s cubic-bezier(.2,1.3,.4,1) both,out .3s 1.95s ease-in forwards}
+.on #tStars svg{animation:star .4s cubic-bezier(.2,1.8,.4,1) both,out .3s 1.9s forwards}
+#tStars svg:nth-child(1){animation-delay:.24s,1.9s}#tStars svg:nth-child(2){animation-delay:.34s,1.9s}#tStars svg:nth-child(3){animation-delay:.44s,1.9s}
+@keyframes slam{from{transform:translateX(-70vw) skewX(-32deg) scale(1.25)}to{transform:skewX(-12deg)}}
+@keyframes slide{from{transform:translateX(70vw) skewX(20deg)}to{transform:skewX(-12deg)}}
+@keyframes shine{to{transform:translateX(110%)}}
+@keyframes star{from{transform:scale(0) rotate(-120deg)}to{transform:none}}
+@keyframes out{to{opacity:0;transform:translateX(40vw) skewX(-12deg)}}
+/* zone card */
+#zone{position:absolute;left:0;top:47%;display:flex;align-items:center;gap:12px;padding:9px 34px 9px 18px;background:linear-gradient(90deg,var(--hot),rgba(255,90,31,.75));color:#fff;clip-path:polygon(0 0,100% 0,calc(100% - 20px) 100%,0 100%);font:400 20px/1.2 var(--disp);transform:translateX(-105%);transition:transform .5s cubic-bezier(.2,.9,.3,1)}
+#zone.on{transform:none}
+/* title */
+#intro{position:absolute;left:0;right:0;bottom:max(26px,5vh);display:flex;flex-direction:column;align-items:center;padding:0 12px}
+#intro h1{margin:0;width:min(560px,92vw)}#intro h1 svg{display:block;width:100%;overflow:visible;filter:drop-shadow(0 10px 18px rgba(30,5,0,.55))}
+#logoIn{animation:logo .9s cubic-bezier(.2,1.2,.3,1) both;transform-origin:50% 60%}
+@keyframes logo{from{transform:scale(1.5) translateY(-20px);opacity:0}}
+#go{width:84px;height:84px;border-radius:50%;background:var(--hot)!important;color:var(--ink)!important;box-shadow:0 0 0 6px rgba(255,230,207,.9),0 10px 26px rgba(30,5,0,.5);animation:pulse 1.8s infinite}
+#go svg{width:50px;height:50px}
+@keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,230,207,.45),0 10px 26px rgba(30,5,0,.5)}}
+#ui.demo .drive,#ui:not(.demo) #intro{display:none}
+#load{position:fixed;inset:0;display:grid;place-items:center;background:#b5603c;transition:opacity .8s;font-weight:800;font-size:20px;text-align:center;padding:24px}
+@media (max-width:400px){#top{gap:6px}#top button{width:44px;height:44px}#gauge{left:6px}}
+@media (orientation:landscape) and (max-height:480px){#pedals #nitro{bottom:0;right:182px;width:74px;height:80px}#gas{height:96px}#intro{bottom:14px}#intro h1{width:min(380px,50vw)}#go{width:64px;height:64px;margin-top:4px}#go svg{width:38px;height:38px}#gauge{width:112px;height:112px}#kmh{top:33px;font-size:36px}#unit{top:68px}#stats{top:120px}#trick{top:12%}#zone{top:49%}}
+@media (prefers-reduced-motion:reduce){#go,#logoIn{animation:none}.on .slab,.on #tRow,.on #tStars svg{animation:none}.on .slab::after{display:none}}
+/* car picker on the title screen */
+#start{display:flex;flex-wrap:wrap;justify-content:center;align-items:center;gap:12px 26px;margin-top:6px}
+#pick{display:flex;align-items:stretch;transform:skewX(-8deg);background:rgba(42,13,6,.82);border-bottom:5px solid var(--hot)}
+#pick button{width:52px;min-height:72px;background:none}#pick button svg{width:30px;height:30px;stroke-width:3}
+#card{width:176px;padding:8px 2px 10px;transform:skewX(8deg)}#card strong{display:block;font:400 22px/1.2 var(--disp);color:var(--sun);text-align:center;margin-bottom:5px}
+.sts{display:grid;gap:4px}.st{display:flex;align-items:center;gap:8px}.st svg.i{width:16px;height:16px;flex:none}.st i{flex:1;height:7px;background:rgba(255,230,207,.2);transform:skewX(-20deg)}.st b{display:block;height:100%;background:linear-gradient(90deg,var(--hot),var(--sun))}
+/* settings sheet */
+#menu{position:absolute;inset:0;display:grid;place-items:center;background:rgba(30,8,3,.55);visibility:hidden;opacity:0;transition:opacity .2s,visibility .2s;z-index:5}
+#menu.on{visibility:visible;opacity:1;pointer-events:auto}
+#sheet{width:min(780px,100vw - 24px);max-height:calc(100dvh - 24px);overflow:auto;touch-action:pan-y;overscroll-behavior:contain;background:#34110a;border-bottom:6px solid var(--hot);padding:14px 20px 18px;scrollbar-width:thin;scrollbar-color:var(--hot) transparent}
+#sheet header{display:flex;justify-content:space-between;align-items:center}
+#sheet h2{margin:0;font:400 20px/1.3 var(--disp);color:var(--sun)}#mOpt h2{margin:12px 0 2px}
+#ui #mClose{width:46px;height:46px;margin:-4px -8px 0 0;background:none}
+#mCars{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-top:6px}
+#ui .carB{touch-action:pan-y;display:block;padding:4px 12px 12px;background:#4a1a0e;border:3px solid transparent;text-align:left;justify-items:stretch;font:inherit}
+.carB[aria-pressed=true]{border-color:var(--sun)!important;background:#6d2611!important}
+.carB img{display:block;width:100%;aspect-ratio:16/10;object-fit:contain}.carB strong{display:block;font:400 clamp(13px,3.6vw,18px)/1.3 var(--disp);margin-bottom:5px}
+#mOpt{display:grid;grid-template-columns:1fr 1fr;gap:0 34px}
+.row{display:grid;grid-template-columns:26px 1fr auto;align-items:center;gap:12px;min-height:46px;width:100%}
+label.row{grid-template-columns:26px 1fr 34px;grid-template-rows:auto auto;gap:0 12px;padding:5px 0}label.row span{grid-column:2/4}label.row svg{grid-row:1/3}label.wide{grid-template-columns:26px 1fr 66px}
+.row output{text-align:right;font-variant-numeric:tabular-nums;font-weight:800}
+#ui .tg{touch-action:pan-y;display:grid;place-items:center stretch;background:none;font:inherit;text-align:left}.tg small{display:block;opacity:.75;font-size:13px}.tg:disabled{opacity:.6}
+.tg em{width:52px;height:28px;background:rgba(255,230,207,.18);transform:skewX(-12deg);position:relative;transition:background .15s}.tg em::after{content:"";position:absolute;left:4px;top:4px;width:20px;height:20px;background:var(--sand);transition:transform .15s}
+.tg[aria-checked=true] em{background:var(--hot)}.tg[aria-checked=true] em::after{transform:translateX(24px);background:#fff}
+input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:30px;margin:0;background:none;touch-action:none;cursor:pointer}
+input[type=range]::-webkit-slider-runnable-track{height:9px;background:linear-gradient(90deg,var(--hot),var(--sun)) 0/var(--v) 100% no-repeat,rgba(255,230,207,.18)}
+input[type=range]::-moz-range-track{height:9px;background:linear-gradient(90deg,var(--hot),var(--sun)) 0/var(--v) 100% no-repeat,rgba(255,230,207,.18)}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:18px;height:28px;margin-top:-9.500px;background:var(--sand);border:0;border-radius:3px;transform:skewX(-12deg)}
+input[type=range]::-moz-range-thumb{width:18px;height:28px;background:var(--sand);border:0;border-radius:3px;transform:skewX(-12deg)}
+input[type=range]:focus-visible{outline:3px solid #fff}
+.noGauge #gauge,.noTrick #trick,.noTrick #pts,.noZone #zone{display:none}.noGauge #stats{top:16px}
+@media(max-width:560px){#top{flex-wrap:wrap;justify-content:flex-end;max-width:160px}#mOpt{grid-template-columns:1fr}#mCars{gap:6px}#ui .carB{padding:2px 6px 8px}#sheet{padding:10px 14px 14px}.carB .st{gap:4px}.carB .st svg.i{width:13px;height:13px}}
+#ui.demo #gauge,#ui.demo #stats{display:none}
+/* tabs and the graphics panel: the panel leaves most of the scene visible while tuning */
+#tabs{display:flex;flex-wrap:wrap;gap:4px}#ui #tabs button{touch-action:manipulation;min-height:44px;padding:0 14px;background:none;font:400 16px/1.2 var(--disp);border-bottom:4px solid transparent}
+#ui #tabs button[aria-selected=true]{color:var(--sun);border-color:var(--hot)}
+[role=tabpanel][hidden]{display:none}
+#menu.gfx{background:none;place-items:center end}#menu.gfx #sheet{width:min(350px,46vw);height:100dvh;max-height:none;background:rgba(52,17,10,.90);border-bottom:0;border-left:5px solid var(--hot);padding:8px 14px 14px}
+#menu.gfx #tabs button{padding:0 8px;font-size:13px}#menu.gfx~*{visibility:hidden!important}
+#gList h2{margin:14px 0 0;font-size:17px}
+.gr{display:grid;grid-template-columns:1fr 50px;align-items:center;gap:0 10px;min-height:44px}.gr input[type=range]{grid-column:1/3;grid-row:2}.gr output{grid-row:1;grid-column:2;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
+.gr.c{grid-template-columns:1fr 58px}.gr input[type=color]{width:58px;height:34px;padding:0;border:2px solid var(--sand);background:none;cursor:pointer}
+#gAct{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}#ui #gAct button{touch-action:manipulation;flex:1 1 auto;min-height:46px;padding:0 12px;background:#6d2611;font:inherit;font-weight:800}#ui #gAct #gBake{flex:1 1 100%;background:var(--hot);color:var(--ink)}#ui #gAct button:disabled{opacity:.5}
+#gZones{display:flex;gap:6px;overflow-x:auto;touch-action:pan-x;margin:10px -14px 0;padding:0 14px 6px;scrollbar-width:none}#gZones::-webkit-scrollbar{display:none}#ui #gZones button{flex:none;min-height:44px;padding:0 13px;background:#6d2611;font:inherit;font-size:14px;font-weight:800;touch-action:pan-x;position:relative}#ui #gZones button[aria-pressed=true]{background:var(--sand);color:var(--ink)}#gZones .own::after{content:'';position:absolute;right:5px;top:5px;width:8px;height:8px;border-radius:50%;background:var(--sun)}#gHint{margin:4px 0 0;font-size:14px;opacity:.85}
+@media(max-aspect-ratio:1/1){#menu.gfx{place-items:end stretch}#menu.gfx #sheet{width:100vw;height:44dvh;border-left:0;border-top:5px solid var(--hot)}#menu.gfx header{position:sticky;top:-8px;background:#34110a;z-index:1;margin:0 -14px;padding:0 14px}#gList{display:grid;grid-template-columns:1fr 1fr;gap:0 18px}#gList h2{grid-column:1/3}}
+@media(min-aspect-ratio:5/4){#intro{right:auto;width:52vw;top:0;bottom:0;justify-content:center}#intro h1{width:min(560px,46vw,95vh)}}
+@media(max-height:430px){#go{width:72px;height:72px}#ui .carB{display:grid;grid-template-columns:44% 1fr;gap:0 10px;align-items:center;padding:4px 10px 4px 4px}.carB img{grid-row:1/3}.carB strong{align-self:end;font-size:14px}.carB .sts{align-self:start}}
+</style>
+<script type="importmap">{"imports":{"three":"https://cdn.jsdelivr.net/npm/three@0.170.0/build/three.module.min.js"}}</script>
+</head>
+<body>
+<canvas id="view"></canvas><div id="vig"></div>
+<div id="ui" class="demo">
+  <div id="gauge"><canvas id="arc" width="264" height="264"></canvas><div id="kmh">0</div><div id="unit">км/ч</div></div>
+  <div id="stats"><div id="dist">0 м</div><div id="pts"></div></div>
+  <div id="top">
+    <button id="bCam" aria-label="Сменить камеру"></button>
+    <button id="bAuto" class="drive" aria-pressed="false" aria-label="Автопилот" title="Автопилот"><svg class="i" viewBox="0 0 24 24"><rect x="4" y="8" width="16" height="11" rx="3"/><path d="M12 8V4M2 12v4M22 12v4M9.5 16.2h5"/><circle class="f" cx="12" cy="3.4" r="1.6"/><circle class="f" cx="9" cy="12.6" r="1.4"/><circle class="f" cx="15" cy="12.6" r="1.4"/></svg></button>
+    <button id="bSnd" aria-pressed="false" aria-label="Звук" title="Звук"></button>
+    <button id="bRst" class="drive" aria-label="Вернуть багги на трассу" title="Вернуть на трассу"><svg class="i" viewBox="0 0 24 24"><path d="M4.5 12a7.5 7.5 0 1 0 2.4-5.5"/><path d="M3.6 3.6l.7 5 4.9-.8" /></svg></button>
+    <button id="bMenu" aria-label="Гараж и настройки" title="Гараж и настройки" aria-expanded="false"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h9M19 7h1M4 17h1M11 17h9"/><circle cx="16" cy="7" r="2.800"/><circle cx="8" cy="17" r="2.800"/></svg></button>
+  </div>
+  <div id="menu" role="dialog" aria-label="Настройки"><div id="sheet">
+    <header><div id="tabs" role="tablist" aria-label="Разделы"><button role="tab" id="t-car" aria-controls="p-car">Гараж</button><button role="tab" id="t-opt" aria-controls="p-opt">Настройки</button><button role="tab" id="t-gfx" aria-controls="p-gfx">Графика</button></div><button id="mClose" aria-label="Закрыть"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg></button></header>
+    <div id="p-car" role="tabpanel" aria-labelledby="t-car"><div id="mCars"></div></div>
+    <div id="p-opt" role="tabpanel" aria-labelledby="t-opt"><div id="mOpt"><section><h2>Звук</h2>
+      <label class="row" for="o-mus"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 18V5l11-2v13"/><circle cx="6.500" cy="18" r="2.500"/><circle cx="17.500" cy="16" r="2.500"/></svg><span>Музыка</span><input type="range" id="o-mus" min="0" max="100" step="5"><output></output></label>
+      <label class="row" for="o-sfx"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2l2.200 5.600L20 5l-2.600 5.800L23 13l-5.600 1.600L19 20l-5-3-2 5-2-5-5 3 1.600-5.400L1 13l5.600-2.200L4 5l5.800 2.600z"/></svg><span>Эффекты</span><input type="range" id="o-sfx" min="0" max="100" step="5"><output></output></label>
+      <label class="row" for="o-amb"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M2 9h12a3 3 0 1 0-3-3M2 14h17a3 3 0 1 1-3 3M2 19h8"/></svg><span>Окружение</span><input type="range" id="o-amb" min="0" max="100" step="5"><output></output></label>
+    </section><section><h2>Экран</h2>
+      <label class="row wide" for="o-day"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="4.200"/><path d="M12 2v2.500M12 19.500V22M2 12h2.500M19.500 12H22M4.900 4.900l1.800 1.800M17.300 17.300l1.800 1.800M4.900 19.100l1.800-1.800M17.300 6.700l1.800-1.800"/></svg><span>Скорость смены дня и ночи</span><input type="range" id="o-day" min="0" max="100" step="5"><output></output></label>
+      <button class="row tg" id="o-fs" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 9V3h6M21 9V3h-6M3 15v6h6M21 15v6h-6"/></svg><span>Авто-полный экран<small id="fsNote" hidden>браузер не поддерживает</small></span><em></em></button>
+      <button class="row tg" id="o-tricks" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 2.500l2.900 6 6.600.9-4.800 4.600 1.200 6.500L12 17.400l-5.900 3.100 1.200-6.500L2.500 9.400l6.600-.9z"/></svg><span>Бонусы за трюки</span><em></em></button>
+      <button class="row tg" id="o-zone" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7.500-7 7.500-12.500a7.500 7.500 0 0 0-15 0C4.500 15 12 22 12 22z"/><circle cx="12" cy="9.500" r="2.600"/></svg><span>Названия локаций</span><em></em></button>
+      <button class="row tg" id="o-gauge" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 18a9.500 9.500 0 1 1 17 0M12 14.500l4-6"/><circle class="f" cx="12" cy="14.500" r="1.800"/></svg><span>Спидометр</span><em></em></button>
+    </section></div></div>
+    <div id="p-gfx" role="tabpanel" aria-labelledby="t-gfx"><div id="gZones" role="group" aria-label="Локация"></div><p id="gHint" aria-live="polite"></p><div id="gList"></div><div id="gAct"><button id="gBake">Сохранить в игру</button><button id="gReset">Сбросить</button><button id="gCopy">Скопировать</button></div></div></div></div>
+  <div id="zone" role="status"><svg class="i" id="zIcon" viewBox="0 0 24 24"></svg><span id="zName"></span></div>
+  <div id="trick" role="status"><div id="tStars"></div><div class="slab"><span id="tName"></span></div><div id="tRow"><b id="tVal"></b><b id="tPts"></b><b id="tMul"></b></div></div>
+  <div id="stick" class="drive"><div id="knob"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.3 11h6.4M14.3 11h6.4M12 14.4V21"/></svg></div></div>
+  <div id="pedals" class="drive">
+    <button id="nitro" aria-label="Нитро"><i></i><svg class="i" viewBox="0 0 24 24"><path class="f" d="M13.2 1.8c.8 4-4.9 6.1-5.7 10.6-.2 1.2.1 2.3.7 3.2-1.500-.5-2.500-1.900-2.700-3.500C3.700 14 3.200 21.900 12 22.200c7.700 0 8.600-7.600 5.600-11.800-.2 1.500-.8 2.500-1.900 3 .6-4.600-.4-9.100-2.500-11.600z"/></svg></button>
+    <button id="hand" aria-label="Ручник"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.500"/><path d="M4.300 4.700a10.400 10.400 0 0 0 0 14.600M19.700 4.700a10.400 10.400 0 0 1 0 14.600M10.300 15.300V8.700h2.300a2 2 0 0 1 0 4h-2.300"/></svg></button>
+    <button id="brake" aria-label="Тормоз и задний ход"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="6"/><path d="M4.600 5a10 10 0 0 0 0 14M19.400 5a10 10 0 0 1 0 14M12 9v3.500"/><circle class="f" cx="12" cy="15" r="1.200"/></svg></button>
+    <button id="gas" aria-label="Газ"><svg class="i" viewBox="0 0 24 24"><path d="M9 2.500h6.500a1.500 1.500 0 0 1 1.500 1.700l-1.500 12a1.500 1.500 0 0 1-1.500 1.300H9.200A1.500 1.500 0 0 1 7.700 16l-.2-12a1.500 1.500 0 0 1 1.500-1.500zM10.500 6h3.500M10.500 9.500h3.200M10.600 13h2.700M5 21.500h14"/></svg></button>
+  </div>
+  <div id="intro">
+    <h1 aria-label="Багги в красном ущелье"><svg viewBox="0 0 600 262" aria-hidden="true"><defs>
+      <linearGradient id="gS" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffe08a"/><stop offset=".55" stop-color="#ff9a2e"/><stop offset="1" stop-color="#f0400f"/></linearGradient>
+      <clipPath id="cS"><circle cx="300" cy="112" r="106"/></clipPath>
+      <pattern id="pT" width="600" height="150" patternUnits="userSpaceOnUse" y="38"><rect width="600" height="150" fill="#fff0dc"/>
+        <path d="M0 62q75-14 150 0t150 0 150 0 150 0v90H0z" fill="#ffc06a"/><path d="M0 84q60 12 120 0t120 0 120 0 120 0 120 0v70H0z" fill="#ff7a2a"/><path d="M0 104q75-10 150 0t150 0 150 0 150 0v50H0z" fill="#d93a10"/></pattern></defs>
+      <g id="logoIn"><g clip-path="url(#cS)"><rect x="190" width="220" height="230" fill="url(#gS)"/><path d="M190 150l26-34h30l10 20h22l8-52h40l12 52h20l16-28h30l16 42v80H190z" fill="#a52a0e"/><path d="M190 176q55-22 110 0t110 0v60H190z" fill="#6d1807"/></g>
+      <g transform="skewX(-9)" font-family="'Dela Gothic One','Exo 2',sans-serif" text-anchor="middle">
+        <g font-size="136" stroke-linejoin="round"><text x="334" y="170" textLength="470" lengthAdjust="spacingAndGlyphs" fill="#2a0d06" stroke="#2a0d06" stroke-width="26">БАГГИ</text><text x="330" y="164" textLength="470" lengthAdjust="spacingAndGlyphs" fill="#2a0d06" stroke="#ffe6cf" stroke-width="12">БАГГИ</text><text x="330" y="164" textLength="470" lengthAdjust="spacingAndGlyphs" fill="url(#pT)">БАГГИ</text></g>
+        <path d="M92 190h500l-8 54H84z" fill="#2a0d06"/><path d="M100 194h486l-6 44H94z" fill="#ff5a1f"/>
+        <text x="340" y="228" font-size="33" textLength="440" lengthAdjust="spacingAndGlyphs" fill="#fff3e2">В КРАСНОМ УЩЕЛЬЕ</text></g></g></svg></h1>
+    <div id="start"><div id="pick"><button id="cPrev" aria-label="Предыдущая машина"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><div id="card"><strong id="cName" aria-live="polite"></strong><div id="cStat" class="sts"></div></div><button id="cNext" aria-label="Следующая машина"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button></div>
+    <button id="go" aria-label="Сесть за руль" title="Сесть за руль"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="2.600"/><path d="M2.800 10.800h6.700M14.500 10.800h6.700M12 14.600v6.900"/></svg></button></div>
+  </div>
+</div>
+<div id="load">Готовим ущелье…</div>
+<script>
+addEventListener('error',e=>{if(e.target.tagName=='LINK')return;const l=document.getElementById('load');if(l)l.textContent='Не удалось запустить 3D: '+(e.message||'не загрузилась библиотека three.js')},true);
+</script>
+<script type="application/json" id="bake">%%BAKE%%</script>
+<script type="application/json" id="tpl">%%TPL%%</script>
+<script type="module" id="main">
