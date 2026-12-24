@@ -80,7 +80,7 @@ function lensStep(dt){ const on=OPT.lens&&camMode!=4, c=cam.position, t=ln.p; tV
     const S=Math.min(1,Q[i*4]),sun=du.r[i*4+3],r=du.k[o],g=du.k[o+1],b=du.k[o+2],sx=m[0]*vx+m[4]*vy+m[8]*vz,sy=m[1]*vx+m[5]*vy+m[9]*vz,an=Math.atan2(sy+Y*2,sx+X*2),spray=()=>4+(R()*4|0);
     if(kind==1){ const f=kd==2?.5:1,M=lensMud(r,g,b,.8); lensHit(3,X,Y,(.16+R()*.22)*f,...M,sun); if(R()<.55) lensHit(1,X+(R()-.5)*.2,Y,(.028+R()*R()*.06)*f,...M,sun); if(kd!=2&&R()<.45) lensHit(0,X+(R()-.5)*.3,Y+(R()-.5)*.3,.14+R()*.20,...lensMud(r,g,b,.46),sun,an,spray()); ln.film*=.9; }
     else if(kind==0) R()<.5?lensHit(0,X,Y,.22+R()*.20+S*.10,...lensMud(r,g,b,.46),sun):lensHit(0,X,Y,.24+R()*.28,...lensMud(r,g,b,.46),sun,an,spray());
-    else if(kd==1||R()<.38) lensHit(0,X,Y,kd==1?.12+R()*.16:.20+R()*.24,r*.72,g*.62,b*.52,sun,an,kd==4||R()<.12?-1:spray()); else lensHit(2,X,Y,.20+R()*.26,r,g,b,sun);
+    else lensHit(2,X,Y,kd==1?.12+R()*.14:.20+R()*.26,r,g,b,sun); // dry sand and pebbles leave only dots: splats come from soil and wet ground, kinds 4 and 9
     if(kd>.5&&d<1.2) du.life[i]=Math.min(du.life[i],.02); }
   ln.film+=((1-Math.exp(-fog*.9))-ln.film)*Math.min(1,dt*(fog>.05?2.2:.42)); if(ln.film<.015&&fog<.01) ln.film=0;
   ln.B.set([4,.5,ln.film,ln.fs],0); ln.K.set([...ln.fc,0],0); ln.A[2]=ln.film>0?1:0;
