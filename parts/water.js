@@ -25,15 +25,25 @@ function waveSim(){ if(wv.ge>.02) foamFlow(); const{h,v,f,m}=wv; let e=0;
       v[k]=(v[k]+(h[l]+h[r]+h[a+i]+h[b+i]-4*h[k])*(d>.9?.05:.022+.031*Math.max(0,d)))*(d>.10?.992:.93); f[k]=f[k]*.982+(f[l]+f[r]+f[a+i]+f[b+i])*.0028; } }
   const H=WN/2; for(let j=0;j<WN;j++){ const dj=Math.abs(wW(j-wv.z+H)-H); for(let i=0;i<WN;i++){ const k=j*WN+i; let q=h[k]+v[k]; if(m[k]<=-.12) q=0; else{ q*=m[k]>.06?.9985:.94; if(H-Math.max(dj,Math.abs(wW(i-wv.x+H)-H))<7){q*=.86;v[k]*=.86} } h[k]=q=q>.45?.45:q<-.45?-.45:q; q=Math.abs(q)+f[k]*.2; if(q>e)e=q; } }
   wv.e=e; }
+/* White contact outlines. Where the body and the wheels stand in the water, their outline comes off at uneven moments as a thin white line. From then on it
+   belongs to the water: the car drives on, the line stays, spreads and breaks up (outlines() in the water shader). */
+const RLIFE=3.2, hullR={rt:0}; let ripN=0;
+function ripStep(dt){ const T=U.uT.value,A=U.uRp.value,B=U.uRq.value,r=Math.random,sp=Math.hypot(car.v.x,car.v.z),wl=waterLevel(car.p.z);
+  const off=(o,x,z,c,r0,k)=>{ if((o.rt=(o.rt??0)-dt)>0) return; o.rt=(.25+2.3*r()**1.7)/(1+Math.min(1.5,sp*.25)); // uneven pauses, shorter on the move
+    const i=ripN++%RPN; A[i].set(x-fw.x*c,z-fw.z*c,x+fw.x*c,z+fw.z*c); B[i].set(T,(.45+1.1*r())*k,r0,.55+.45*r()); };
+  if(wl>-1e8&&car.p.y-spec.com+spec.dirt[0]<wl&&wl>groundAt(car.p.x,car.p.z)) off(hullR,car.p.x,car.p.z,spec.half[1]*.96-spec.half[0]*.9,spec.half[0]*.95,1);
+  for(const w of car.wheels){ const h=w.wet-w.r,c=w.r*w.r-h*h; if(w.wet<.03||c<=0) continue; off(w,car.p.x+lf.x*w.x+fw.x*w.z,car.p.z+lf.z*w.x+fw.z*w.z,Math.max(.02,Math.sqrt(c)-.12),w.r*.34+.03,.8); }
+  let a=1e9,b=-1e9,c=1e9,d=-1e9; for(let k=0;k<RPN;k++){ const q=B[k]; if(q.w<=0) continue; if(T-q.x>RLIFE||T<q.x){ q.w=0; continue } const p=A[k]; a=Math.min(a,p.x,p.z);b=Math.max(b,p.x,p.z);c=Math.min(c,p.y,p.w);d=Math.max(d,p.y,p.w); }
+  if(b<a) U.uRn.value.w=0; else U.uRn.value.set((a+b)/2,(c+d)/2,Math.hypot(b-a,d-c)/2+4,1); }
 function waveStep(dt){ const cz=Math.round(car.p.z/WCL),cx=Math.round(car.p.x/WCL),H=WN/2, near=waterLevel(car.p.z)>-1e8||waterLevel(car.p.z+WN*WCL*.45)>-1e8||waterLevel(car.p.z-WN*WCL*.45)>-1e8;
-  if(!near){ wv.on=false; wv.x=1e9; wU.w=0; for(const w of car.wheels) w.wp=null; return }
+  if(!near){ wv.on=false; wv.x=1e9; wU.w=0; ripStep(dt); /* the lines left behind live on */ for(const w of car.wheels) w.wp=null; return }
   if(Math.abs(cx-wv.x)>H||Math.abs(cz-wv.z)>H||!wv.on){ wv.x=cx;wv.z=cz;wv.on=true;wv.e=0; for(let j=-H;j<H;j++){const wl=waterLevel((cz+j)*WCL);for(let i=-H;i<H;i++)wCell(cx+i,cz+j,wl)} for(const w of car.wheels) w.wp=null; hWT.needsUpdate=true; hWD.fill(0); }
   const row=j=>{const wl=waterLevel(j*WCL);for(let i=-H;i<H;i++)wCell(wv.x+i,j,wl)}, col=i=>{for(let j=-H;j<H;j++)wCell(i,wv.z+j)};
   while(wv.z<cz){wv.z++;row(wv.z+H-1)} while(wv.z>cz){wv.z--;row(wv.z-H)} while(wv.x<cx){wv.x++;col(wv.x+H-1)} while(wv.x>cx){wv.x--;col(wv.x-H)}
   // each wheel carries a hollow: filling the old one and pressing the new one leaves the wake behind
   const sp=Math.hypot(car.v.x,car.v.z); for(const w of car.wheels){ const q=w.wp,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,a=w.wet>.02?Math.min(.36,w.wet*.72)*(.35+.65*Math.min(1,sp/12)):0,R=.42+w.r*.5;
     if(q) stamp(q.x,q.z,R,q.a); if(a){ stamp(x,z,R,-a,dt*(sp*.42+Math.min(2,w.slip)*3)); const sv=w.om*w.r-car.v.dot(fw),P=Math.min(1.3,Math.abs(sv)/9)*Math.min(1,w.wet/.2); if(P>.04){ const j=(Math.random()-.5)*2.4*P,b=-Math.sign(sv)*2.6*P; current(x,z,1.5+1.5*P,.6+2.6*P,fw.x*b+lf.x*j,fw.z*b+lf.z*j,Math.min(1,dt*9)); stamp(x+(Math.random()-.5)*1.6,z+(Math.random()-.5)*1.6,.7,(Math.random()-.5)*dt*4*P,dt*2.2*P); } const s=Math.sign(w.x)*(w.r+.35); stamp(x+lf.x*s,z+lf.z*s,.6,a*dt*sp*.55); w.wp={x,z,a} } else w.wp=null; }
-  hullWaves(dt); wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
+  ripStep(dt); hullWaves(dt); wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
   if(ran){ const T=THREE.DataUtils.toHalfFloat; for(let k=0;k<WN*WN;k++){hWD[k*2]=T(wv.h[k]);hWD[k*2+1]=T(wv.f[k])} hWT.needsUpdate=true; }
   wU.set(wv.x*WCL,wv.z*WCL,1/(WN*WCL),wv.e>.002?1:0); }
 /* ================= splashes =================
