@@ -24,7 +24,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uNr:{value:5},uNk:{value:5},uPj:{value:new THREE.Vector2(1,1)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uVb:{value:new THREE.Vector4(1.4,1.3,2.9,.2)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -195,17 +195,27 @@ const thick=`
   if(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.){ float tk=pow(length(instanceMatrix[0].xyz)/length(instanceMatrix[2].xyz),5.)-1.; transformed+=stm.xyz*tk; an+=stm.xyz*tk*step(.5,anc.w); }`;
 /* What stands between the lens and the car gets a torn opening. The noise lives in the world, not on the screen: it sits on the leaf
    or the stone itself, so the edge keeps changing as the camera moves. No tint and no rim, the thing itself just ends there.
+   The opening is the outline of the car itself: the line of sight through a point has to pass the box around the car (uVb: half sizes with
+   a margin, w: its centre above car.p), and the point has to be in front of it. Wherever the car is in the frame, nothing else opens up.
+   Besides that, what almost touches the lens (NEARL) goes away: it matters when the camera flies into the crown of a tree.
+   For the same reason plants also open up along a cylinder from the lens to the car.
    A trunk (SOLIDCUT) gets the same opening, but never shows its dark inside through it: its far wall is not drawn near the lens. */
+const cutPars=`uniform vec4 uVb;
+float tearN(vec3 Q){return textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;}
+`;
 const nearCut=`
   #ifdef NEARCUT
-  { vec3 v=-vViewPosition,Q=vWP; float z=max(-v.z,.05),L=length(v),R=NEARCUT; float o=(1.-smoothstep(R*.62,R,z))*(1.-smoothstep(.10,NEARW,length(v.xy*uPj/z))); o=max(o,1.-smoothstep(NEARL*.33,NEARL,L));
+  { vec3 Q=vWP,vs=cross(uKu,uKf),vc=cameraPosition-uKp-uKu*uVb.w,vd=Q-cameraPosition; float L=length(vd);
+    vec3 a0=vec3(dot(vc,vs),dot(vc,uKu),dot(vc,uKf))/uVb.xyz,b0=vec3(dot(vd,vs),dot(vd,uKu),dot(vd,uKf))/uVb.xyz; // the box becomes a unit ball
+    float tc=-dot(a0,b0)/dot(b0,b0),o=(1.-smoothstep(.75,3.1,length(a0+b0*max(tc,0.))))*smoothstep(0.,.5,(tc-1.)*length(b0)); o=max(o,1.-smoothstep(NEARL*.33,NEARL,L));
     #ifdef SOLIDCUT
+    float ax=clamp(-dot(vd,vc)/dot(vc,vc),0.,1.); o=max(o,(1.-smoothstep(.7,2.6,length(vd+vc*ax)))*smoothstep(0.,.5,(tc-1.)*length(b0))); // a cylinder from the lens to the car
     if(vSol>.5&&dot(normalize(vNormal),normalize(vViewPosition))<-.12)discard;
     #endif
-    if(o>0.){ float n=textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;
-      n=clamp((n-.5)*2.3+.5,0.,1.); float d=n-(o*1.75-.30),a=clamp(d/max(fwidth(d),.02)+.5,0.,1.); if(a<.02||L<.4)discard; diffuseColor.a=a; } else diffuseColor.a=1.; }
+    if(o>0.){ float lv=clamp(log2(max(tc,1.)),0.,5.),l0=floor(lv),n=mix(tearN(Q*exp2(l0)*1.5),tearN(Q*exp2(l0)*3.),lv-l0); // the closer to the lens, the smaller the hole and the finer its edge
+      n=clamp((n-.5)*3.2+.5,0.,1.); float d=n-(o*1.75-.30),a=clamp(d/max(fwidth(d),.02)+.5,0.,1.); if(a<.02||L<.4)discard; diffuseColor.a=a; } else diffuseColor.a=1.; }
   #endif`;
-const cutRock=(o,rg='uNk')=>{const m=terrainMat({...o,color:o.color+nearCut,pars:'uniform float uNk,uNr;uniform vec2 uPj;\n'}); m.defines={NEARCUT:rg,NEARW:'1.9',NEARL:'3.2'}; m.alphaToCoverage=true; return m}, rockNear=cutRock(rockDef,'min(uNr,4.)'), wallNear=cutRock(wallDef);
+const cutRock=o=>{const m=terrainMat({...o,color:o.color+nearCut,pars:cutPars}); m.defines={NEARCUT:'',NEARL:'1.0'}; m.alphaToCoverage=true; return m}, rockNear=cutRock(rockDef), wallNear=cutRock(wallDef);
 const plantTint=`
   { vec2 wp=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz; float id=fract(sin(dot(floor(wp*7.),vec2(12.9898,78.233)))*43758.5453),i2=fract(id*17.31),
       in1=texture2D(uN,(wp+position.xz*.45+position.y*.30)*.055+.3).r, a=clamp(.5+(texture2D(uN,wp*.014).r-.5)*2.4+(id-.5)*.85+(in1-.5)*1.5,0.,1.), b=clamp(.5+(texture2D(uN,wp.yx*.023+.6).r-.5)*1.8+(i2-.5)*.95+(in1-.5)*.7,0.,1.);
@@ -214,11 +224,11 @@ const plantTint=`
     vColor.rgb*=mix(bk,lf,smoothstep(-.05,.09,(color.g-color.r)/(color.g+color.r+.002))); }`;
 const leafLight=`{ vec3 Ls=normalize((viewMatrix*vec4(uSd.y>0.?uSd:-uSd,0.)).xyz); float thr=pow(max(dot(normalize(vViewPosition),-Ls),0.),2.)*.55+.12; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.15,.5)*uSC*thr*sunVis(vA.xy); }`;
 // the phase of the sway repeats every 256 m, the step in which the origin of the plant pools moves
-const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:'uniform float uNr;uniform vec2 uPj;\n',extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
+const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
   { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+(ip.x+ip.z)*.4908739;
     transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
-const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'uNr',NEARW:'1.45',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
+const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
 const waveFn=`uniform sampler2D uWH;uniform vec4 uWO;

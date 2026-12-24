@@ -149,12 +149,12 @@ function unseen(x,z,top){ const c=cam.position,dx=x-c.x,dz=z-c.z,L=Math.hypot(dx
   for(let i=1;i<n;i++){ const t=i/n,q=at(c.z+dz*t),d=c.x+dx*t-q.c,a=Math.abs(d),w=(d>0?q.l:q.r)+q.tw,y=c.y+(top-c.y)*t-q.b; if(a>w+4&&y<9) return true; if(a>8&&y<8&&q.f>.6&&(leaf+=L/n)>veil) return true }
   return false; }
 function poolFill(P){ const c=cam.position,e=pV.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
-    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z>0?Math.max(z*K,Math.min(z,24)):z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
+    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z>0?Math.max(z*K,Math.min(z,24)):z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,mir=camMode==4,sets=pF.R, kx=car.p.x-c.x,ky=car.p.y-c.y,kz=car.p.z-c.z,kk=1/(kx*kx+ky*ky+kz*kz+1e-6), way=(x,y,Z,R)=>{const t=clamp((x*kx+y*ky+Z*kz)*kk,0,1);return Math.hypot(x-kx*t,y-ky*t,Z-kz*t)<R+3}; /* way: it may stand between the lens and the car */ for(const s of sets) s.length=0;
   P.p.copy(c);P.d.copy(pD);P.dirty=false; P.recs.sort((a,b)=>Math.abs(a.z-c.z)-Math.abs(b.z-c.z));
   for(const r of P.recs){ if(Math.abs(r.z-c.z)-42>hi) continue; const S=r.S,M=r.M,dx=r.ox-c.x,dy=r.oy-c.y,dz=r.z0-c.z;
     for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,Z=S[j+2]+dz,R=S[j+3]+PM*.4,ix=M[i*16+12]+dx,iz=M[i*16+14]+dz,D=Math.sqrt(ix*ix+iz*iz); if(D>hi||D<lo) continue;
       const w=-(e[2]*x+e[6]*y+e[10]*Z),vx=Math.abs(e[0]*x+e[4]*y+e[8]*Z),vy=Math.abs(e[1]*x+e[5]*y+e[9]*Z);
-      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i); } }
+      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&(D-R<8||D<45&&way(x,y,Z,R))?0:1].push(r,i); } }
   ['near','far'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=n;
     const T=m.instanceMatrix.array,A=m.geometry.attributes.aux.array,C=m.instanceColor.array;
     for(let i=0;i<n;i++){ const r=s[i*2],a=s[i*2+1],M=r.M,o=i*16,t=a*16; for(let v=0;v<16;v++) T[o+v]=M[t+v]; T[o+12]=M[t+12]+(r.ox-pB.x);T[o+13]=M[t+13]+(r.oy-pB.y);T[o+14]=M[t+14]+(r.z0-pB.z);
@@ -344,7 +344,8 @@ const LOWD=mobile?22:30, TREED=mobile?34:46, MID=mobile?85:110;
 /* which version of the ground and cliff materials a strip needs; e: distance to it along the road, r: how far it is from the car shadow map */
 const lensR=(m,on,e,r)=>{const t=m.material; if(t===wallMat||t===wallNear||t===wallFar) m.material=on?wallNear:e>FARW?wallFar:wallMat; else if(t===rockMat||t===rockNear||t===rockFar) m.material=on?rockNear:e>FARW?rockFar:rockMat;
   else if(t===sandMat||t===sandMid||t===sandFar){ m.material=e>FARS&&r>0?sandFar:r>0?sandMid:sandMat; m.receiveShadow=m.material===sandMat } };
-function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.min(Math.abs(m-car.p.z)-CH/2-reach,e-50),key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
+// strips between the camera and the car (z0..z1) get the materials that can open up in front of it
+function plantLod(){ const z=cam.position.z; const z0=Math.min(z-8,Math.max(car.p.z,z-45)), z1=Math.max(z+8,Math.min(car.p.z,z+45)); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=k*CH<z1&&(k+1)*CH>z0; { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.min(Math.abs(m-car.p.z)-CH/2-reach,e-50),key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
   for(const f of c.falls){ // a sheet of water between the camera and the car is drawn after the glass and the dust, otherwise before them
     const d=f.userData, s=p=>Math.sign(p.x-d.x-d.t*clamp(p.z-d.z,-6,6)); f.renderOrder=s(cam.position)!=s(car.p)?8.5:2; }
   }
