@@ -177,12 +177,12 @@ const thick=`
   if(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.){ float tk=pow(length(instanceMatrix[0].xyz)/length(instanceMatrix[2].xyz),5.)-1.; transformed+=stm.xyz*tk; an+=stm.xyz*tk*step(.5,anc.w); }`;
 /* What stands between the lens and the car gets a torn opening. The noise lives in the world, not on the screen: it sits on the leaf
    or the stone itself, so the edge keeps changing as the camera moves. No tint and no rim, the thing itself just ends there.
-   A trunk (SOLIDCUT) never shows its inside through the opening, and one that stands in the way fades as a whole, without leaving shards. */
+   A trunk (SOLIDCUT) gets the same opening, but never shows its dark inside through it: its far wall is not drawn near the lens. */
 const nearCut=`
   #ifdef NEARCUT
   { vec3 v=-vViewPosition,Q=vWP; float z=max(-v.z,.05),L=length(v),R=NEARCUT; float o=(1.-smoothstep(R*.62,R,z))*(1.-smoothstep(.10,NEARW,length(v.xy*uPj/z))); o=max(o,1.-smoothstep(NEARL*.33,NEARL,L));
     #ifdef SOLIDCUT
-    if(vSol.x>.5){ if(dot(normalize(vNormal),normalize(vViewPosition))<-.12)discard; o=vSol.y; }
+    if(vSol>.5&&dot(normalize(vNormal),normalize(vViewPosition))<-.12)discard;
     #endif
     if(o>0.){ float n=textureLod(uN,Q.xz*.12+Q.y*vec2(.09,.06),2.).r*.52+textureLod(uN,Q.zy*.31+Q.x*vec2(.15,.19),2.).g*.32+textureLod(uN,Q.xy*.8+Q.z*vec2(.6,.45),1.).b*.16;
       n=clamp((n-.5)*2.3+.5,0.,1.); float d=n-(o*1.75-.30),a=clamp(d/max(fwidth(d),.02)+.5,0.,1.); if(a<.02||L<.4)discard; diffuseColor.a=a; } else diffuseColor.a=1.; }
@@ -199,9 +199,7 @@ const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-s
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
   { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+ip.x*.5+ip.z*.4;
     transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
-const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying vec2 vSol;uniform float uNr;uniform vec2 uPj;\n',pars:leafDef.pars+'varying vec2 vSol;\n',vertex:leafDef.vertex+`
-  vSol=vec2(0.); if(stm.w>.5){ float rk=pow(length(instanceMatrix[0].xyz)/length(instanceMatrix[2].xyz),5.); float rr=length(stm.xyz)*rk*length(instanceMatrix[0].xyz); vec3 ax=(modelMatrix*instanceMatrix*vec4(transformed-stm.xyz*rk,1.)).xyz-cameraPosition; float az=max(-(viewMatrix*vec4(ax,0.)).z,.05), sx=(abs((viewMatrix*vec4(ax,0.)).x)-rr)*uPj.x/az;
-    vSol=vec2(1.,max((1.-smoothstep(uNr*.75,uNr,az))*(1.-smoothstep(.30,.80,sx)),1.-smoothstep(1.,2.6,length(ax*vec3(1.,.3,1.))-rr))); }`}); leafNear.defines={SOLIDCUT:'',NEARCUT:'uNr',NEARW:'1.45',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
+const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'uNr',NEARW:'1.45',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
 const waveFn=`uniform sampler2D uWH;uniform vec4 uWO;
