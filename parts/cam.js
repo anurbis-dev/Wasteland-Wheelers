@@ -18,6 +18,20 @@ const viewOpt=()=>camMode==0?OPT.chase:camMode==4?OPT.cab:null; // views that re
 // the player looks around: every device comes through here, so the inversion from the settings works for all of them
 function orbitBy(x,y){ const I=camMode==4; orbit-=OPT.invX?-x:x; if(I)orbit=clamp(orbit,-2.3,2.3); orbitP=clamp(orbitP+(OPT.invY?-y:y),I?-.8:-.35,I?.9:1.2) }
 function setCam(m){camMode=m;const H=viewOpt();if(H){orbit=H.o;orbitP=H.p}else if(orbitP>1.2||orbitP<-.35)orbitP=0;snap=true;shot=1;shotT=7;$('ui').classList.toggle('cab',m==4);$('bCam').innerHTML=`<svg class="i" viewBox="0 0 24 24">${CAMI[m]}</svg>`;$('bCam').setAttribute('aria-label','Камера: '+CAMS[m]);$('bCam').title='Камера: '+CAMS[m]}
+/* The chase camera follows the road, not the horizon: behind a car that climbs it sits a little lower and looks up, on a descent higher and
+   looks down over the roof. Before a crest it also rises until the road behind the crest shows.
+   roadG is the mean slope ahead (or behind, when the player looks back), crest the extra height, both eased. */
+let roadG=0, crest=0; const prof=new Float32Array(13);
+const slopeY=(g,D)=>-g*D*(g>0?.3:1); // lowered only a little on a climb, or the car would hide the road above it
+function roadAhead(a,D,h,sp,dt){ // D, h: distance to the car and height above its centre the camera would have on flat ground
+  const c=Math.cos(a),far=clamp(15+sp*.6,15,30),n=prof.length,x0=clamp(car.p.x-at(car.p.z).c,-8,8); let g0=0,g1=0;
+  for(let i=0;i<n;i++){ const d=far*i/(n-1),z=car.p.z+c*d; prof[i]=groundAt(at(z).c+x0*(1-.7*i/(n-1)),z); }
+  for(let i=0;i<4;i++){ g0+=prof[i]/4; g1+=prof[n-1-i]/4 }
+  const g=clamp((g1-g0)/(far*(n-4)/(n-1)),-.4,.4),eye=car.p.y+h+slopeY(g,D); let up=0;
+  for(let j=n-3;j<n;j+=2) for(let i=1;i<j;i++) up=Math.max(up,prof[j]+(prof[i]+.35-prof[j])*(far*j/(n-1)+D)/(far*(j-i)/(n-1))-eye);
+  up=Math.min(up,1.5*camS)*Math.abs(c);
+  if(snap){roadG=g;crest=up} else{ roadG=damp(roadG,g,2.6,dt);crest=damp(crest,up,up>crest?3.2:1.6,dt) }
+  return far; }
 let camS=1; // the size of the car in the frame; eased when the car is changed
 function camera(dt){
   camS=snap?spec.cam:damp(camS,spec.cam,2.5,dt);
@@ -33,7 +47,8 @@ function camera(dt){
     m=[0,10,1,11,2][shot]; }
   if(m==0){ const CS=camS,D=(5.6+port*2.4)*CS*OPT.chase.d+sp*.04+Math.min(1.4,car.air*1.6),a=yaw+orbit+swap.side*1.35;
     gP.set(car.p.x-Math.sin(a)*D,car.p.y+(1.75+port*.9)*CS*(.4+.6*OPT.chase.d)+orbitP*3+Math.min(.8,car.air*.7),car.p.z-Math.cos(a)*D);
-    inYaw(gL,0,.6+port*.2,3.5*(1-Math.min(1,Math.abs(orbit)))); base=58+port*8+sp*.62+(car.boost?9:0); kp=7+sp*.2; }
+    inYaw(gL,0,.6+port*.2,3.5*(1-Math.min(1,Math.abs(orbit)))); base=58+port*8+sp*.62+(car.boost?9:0); kp=7+sp*.2;
+    const h=gP.y-car.p.y,far=roadAhead(a,D,h-Math.min(0,orbitP*3),sp,dt),L=D+3.5*(1-Math.min(1,Math.abs(orbit))),dy=crest+slopeY(roadG,D); gP.y+=dy; const tilt=(roadG*far-dy)/(D+far); gL.y+=dy+tilt*(tilt>0?.65:1)*L; }
   else if(m==1){ {const CS=camS;loc(gP,(2.5+port*.9)*CS,.02,(-3.5-port*1.1)*CS); loc(gL,.6,-.05,.6);} base=56+port*12; kp=24; }
   else if(m==2){ const a=yaw+orbit+Math.sin(clock*.23)*.7; gP.set(car.p.x-Math.sin(a)*14,car.p.y+10+orbitP*6,car.p.z-Math.cos(a)*14); inYaw(gL,0,0,4); base=50+port*16; kp=4; }
   else if(m==10){ const q=Math.sin(clock*.25)*.6; {const CS=camS,x=(3.5+q+port*2.6)*CS,z=(5.0+q+port*4.2)*CS,c=Math.cos(swap.side*1.05),s=Math.sin(swap.side*1.05);inYaw(gP,x*c+z*s,(.42+port*.5)*CS,z*c-x*s)}; inYaw(gL,0,0,.1); base=44+port*16; kp=10; }
