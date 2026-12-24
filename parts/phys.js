@@ -72,6 +72,10 @@ function step(h){
     if(e>0){ t1.set(-sd,0,sd*dc).normalize(); const vn=pv.dot(t1),N=clamp(38000*e-3000*vn,0,40000)*kM; Fc.copy(t1).multiplyScalar(N); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*8e-6); if(vn<-1.5)car.hitRock=Math.max(car.hitRock||0,-vn/9); } }
   for(const o of near) if(o.kind>=2) for(const z of spec.sph){ rel.copy(fw).multiplyScalar(z); hub.copy(car.p).add(rel); t1.set(hub.x-o.x,hub.y-o.y-o.h*.25,hub.z-o.z); if(o.kind>=3) t1.y=0; const l=t1.length(),e=o.r*.9+.95-l;
     if(e>0&&l>.01){t1.divideScalar(l);pv.crossVectors(car.w,rel).add(car.v);const N=clamp(70000*e-4000*pv.dot(t1),0,70000)*kM;Fc.copy(t1).multiplyScalar(N);addF(Fc,rel);car.hit=Math.max(car.hit,N/kM*7e-6);scrape=true;const im=Math.max(0,-pv.dot(t1))/9;if(!o.touched||im>.25){car.hitRock=Math.max(car.hitRock||0,im);car.hitPan=t1.dot(lf)*.5}o.touched=1} }
+  // water rocks the car: slow uneven roll, pitch and heave, weaker at speed, stronger while the wheels churn. hullWaves() keeps time with it
+  { let d=0,c=0; for(const w of car.wheels){ d+=Math.min(1,w.wet/.30)/NW; if(w.wet>.02) c+=Math.min(1,Math.abs(w.om*w.r-vf)/9)/NW; } car.afloat=damp(car.afloat||0,d,2.5,h); car.churn=damp(car.churn||0,c,4,h); car.bob=((car.bob||0)+h)%628.3185;
+    const lift=1-ground/NW,k=car.afloat*(1-.7*clamp(sp/14,0,1))*(1+.5*car.churn)*(1-.75*lift)*kM,b=car.bob; if(lift>0&&car.afloat>.05){ t1.copy(car.w).addScaledVector(up,-car.w.dot(up)); T.addScaledVector(t1,-3200*kM*lift*car.afloat).addScaledVector(t1.crossVectors(up,UP),5000*kM*lift*car.afloat); } // off the bed only the water holds it level
+    if(k>.01&&up.y>.5){ T.addScaledVector(fw,k*1350*(Math.sin(b*3.1)+.45*Math.sin(b*4.7+1.3))).addScaledVector(lf,k*2000*(Math.sin(b*2.5+1)+.45*Math.sin(b*3.9))); f.y+=k*1100*Math.sin(b*4.3); } }
   // drag and light driver assists
   if(ground&&up.y<.90){ t1.crossVectors(up,UP); T.addScaledVector(t1,15000*kM).addScaledVector(fw,-1800*kM*car.w.dot(fw)); }
   f.addScaledVector(car.v,-(45+1.5*sp)*spec.drag); { // stability assist: turn the nose back towards the direction of travel (off with the handbrake)

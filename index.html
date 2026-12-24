@@ -684,6 +684,8 @@ const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-s
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
+// lamps under water: place and strength (below zero for a tail lamp), then the car's direction and how many there are
+U.uLs={value:Array.from({length:12},()=>new THREE.Vector4())};U.uLd={value:new THREE.Vector4()};
 const waveFn=`uniform sampler2D uWH;uniform vec4 uWO;
   float waveK(vec2 p){vec2 d=abs(p-uWO.xy)*uWO.z;return uWO.w*(1.-smoothstep(.37,.48,max(d.x,d.y)));}
   vec2 waveAt(vec2 p){return texture2D(uWH,p*uWO.z+${(.5/WN).toFixed(6)}).rg;}
@@ -706,16 +708,22 @@ const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0)
 const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:U,
   vertexShader:`${waveFn}attribute vec3 dep;attribute vec4 aux;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform float uT;void main(){vD=dep;vA=aux;vec3 p=position;w=(modelMatrix*vec4(p,1.)).xyz;
     p.y+=(sin(w.x*.9+uT*1.3)+sin(w.z*.7-uT*1.1))*.018*clamp(dep.x*2.,0.,1.);vH=waveLow(w.xz)*smoothstep(.0,.16,dep.x);p.y+=vH;w.y+=vH;vec4 m=modelViewMatrix*vec4(p,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${cabCut}${hazeFn}${waveFn}
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform vec4 uLs[12],uLd;${litPars}${cabCut}${hazeFn}${waveFn}
   vec2 grad(vec2 p){float e=.014,h=texture2D(uN,p).r;return vec2(h-texture2D(uN,p+vec2(e,0.)).r,h-texture2D(uN,p+vec2(0.,e)).r);}
   float web(vec2 p){float a=texture2D(uN,p+vec2(uT*.011,uT*.007)).r,b=texture2D(uN,p*1.13+vec2(.4-uT*.009,uT*.012)).r;return smoothstep(.075,.0,abs(a-b));}
+  // a lamp below the surface: the view ray bends on the ripples, the spot spreads and turns green with the length of its way through the water
+  vec3 sunkLamps(vec3 V,vec2 g){ g=g*2.2+(grad(w.xz*.21+vec2(uT*.021,-uT*.017))+grad(w.zx*.47-vec2(uT*.03,uT*.024))*.6)*1.5; vec3 T=refract(V,normalize(vec3(g.x,1.,g.y)),.752),o=vec3(0.);
+    for(int i=0;i<12;i++){ if(float(i)>=uLd.w)break; vec4 l=uLs[i]; vec3 P=l.xyz-w,D=l.w<0.?-uLd.xyz:uLd.xyz; float R=length(P); if(R>5.)continue; float s=max(dot(P,T),0.),b=.09+.26*s; vec3 q=P-T*s; float r2=dot(q,q);
+      float core=exp(-r2/(b*b))*.022/(b*b)*smoothstep(-.05,.5,dot(-T,D)),halo=exp(-sqrt(r2+.03)*2.6)*.30*smoothstep(-.75,.65,dot(-P,D)/max(R,.05));
+      o+=abs(l.w)*(core+halo)*exp(-(s+R*.35)*vec3(2.6,.42,.42))*(l.w<0.?vec3(1.6,.05,.02):vec3(.75,.92,1.)); }
+    return o; }
   void main(){ if(vD.x+vH<-.02||cabD(w)<0.)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
     float churn=vD.z*exp(-vD.y*vD.y*.045);
     vec2 g=grad(w.xz*.033+vec2(uT*.010,uT*.006))*1.1+grad(w.zx*.085+vec2(-uT*.016,uT*.013))*.9*(.4+.6*nearK)+grad(w.xz*.27+vec2(uT*.03,-uT*.05))*(.35*nearK+churn*1.6);
     // rings spreading from the falls
     float ring=sin(vD.y*3.2-uT*5.)*exp(-vD.y*.16)*vD.z; g*=mix(.22,.62,nearK)*clamp(-V.y*5.+.25,.25,1.);
     g*=1.5; float wF=0.,wC=0.,wK=waveK(w.xz); vec2 wS=vec2(0.);
-    if(wK>.001){ vec2 c=waveAt(w.xz); wS=vec2(waveAt(w.xz-vec2(.2,0.)).r-waveAt(w.xz+vec2(.2,0.)).r,waveAt(w.xz-vec2(0.,.2)).r-waveAt(w.xz+vec2(0.,.2)).r)*2.5*wK; g+=wS*1.7+grad(w.xz*.4+vec2(uT*.05,-uT*.04))*min(1.,length(wS)*2.+c.g)*1.2; wF=c.g*wK; wC=smoothstep(.05,.16,c.r)*smoothstep(.12,.5,length(wS))*wK; }
+    if(wK>.001){ vec2 c=waveAt(w.xz); wS=vec2(waveAt(w.xz-vec2(.2,0.)).r-waveAt(w.xz+vec2(.2,0.)).r,waveAt(w.xz-vec2(0.,.2)).r-waveAt(w.xz+vec2(0.,.2)).r)*2.5*wK; g+=wS*2.1+grad(w.xz*.4+vec2(uT*.05,-uT*.04))*min(1.,length(wS)*2.+c.g)*1.2; wF=c.g*wK; wC=smoothstep(.05,.16,c.r)*smoothstep(.12,.5,length(wS))*wK; }
     vec3 n=normalize(vec3(g.x,1.,g.y)); vec3 r=reflect(V,n); r.y=abs(r.y)+.02;
     float fst=clamp(vA.w-1.,0.,1.),vis=sunVis(vA.xy)*(1.-.55*fst),F=.025+.975*pow(1.-max(dot(-V,n),0.),4.2); vec3 lit=uAC+uSC*(.30+.70*vis);
     // reflected canyon walls with strata, then sky above them
@@ -727,6 +735,7 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
     k*=clamp(1.+dot(wS,normalize(uSd.xz+1e-4))*1.5*sign(uSd.y)*(.5+.5*vis),.45,1.9); // slopes facing the light are brighter
     k=mix(k,sk,F*.80);
     vec3 S=normalize(uSd.y>-.01?uSd:-uSd); float sp=max(dot(normalize(r),S),0.); k+=uSC*vis*(pow(sp,420.)*22.+pow(sp,40.)*.22);
+    if(uLd.w>.5) k+=sunkLamps(V,g);
     // shore foam: two bands that breathe with the depth, plus white water below the falls
     float nz=texture2D(uN,w.xz*.21+vec2(uT*.02,-uT*.013)).b, nw=texture2D(uN,w.xz*.06+vec2(-uT*.03,uT*.02)).r;
     float edge=smoothstep(.11,.0,abs(dp-.05-.05*sin(uT*.9+nw*9.)))*.9+smoothstep(.07,.0,abs(dp-.24-.07*sin(uT*.7+nw*12.)))*.55;
@@ -1201,13 +1210,21 @@ const flM=new THREE.Mesh(flG,new THREE.ShaderMaterial({transparent:true,depthWri
   vertexShader:`attribute vec3 cl;attribute vec2 sz,q;varying vec2 v;varying vec3 k;void main(){v=q;k=cl;vec4 p=projectionMatrix*vec4(position,1.);p.xy+=q*sz*p.w;gl_Position=sz.x>0.?p:vec4(2.,2.,2.,1.);}`,
   fragmentShader:`varying vec2 v;varying vec3 k;void main(){float x=abs(v.x),y=v.y*v.y,t=1.-x;float a=t*t*t*exp(-y*(30.+90.*x))*.55+t*t*exp(-y*900.)*.8+exp(-(v.x*v.x*420.+y*9.))*.30;gl_FragColor=vec4(k*a,1.);}`}));
 flM.frustumCulled=false;flM.renderOrder=9;scene.add(flM);
-function flares(dt,on,br){ let n=0; const asp=cam.aspect, put=(w,r,g,b,k)=>{ // w: view-space position
+function flares(dt,on,br){ let n=0,li=0; const asp=cam.aspect, put=(w,r,g,b,k)=>{ // w: view-space position
     const D=Math.max(1,-w.z),ok=w.z<-.2&&k>.01, W=ok?.62*GV.flW*Math.sqrt(k)*clamp(6.5/D,.28,1.25)/Math.max(asp,.62):0, H=ok?.075*Math.sqrt(k)*clamp(7/D,.35,1.3):0, q=1-.25/D;
     for(let i=0;i<4;i++){flP.set([w.x*q,w.y*q,w.z*q],(n*4+i)*3);flC.set([r*k,g*k,b*k],(n*4+i)*3);flW.set([W,H],(n*4+i)*2)} n++; };
-  const lamp=(p,dir,r,g,b,k)=>{ for(const s of[1,-1]){ _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); _b.subVectors(cam.position,_a).normalize(); const c=_b.dot(fw)*dir; put(_a.applyMatrix4(cam.matrixWorldInverse),r,g,b,k*(p[3]??1)*sstep(.05,.60,c)); if(!p[0]) break; } };
+  const lamp=(p,dir,r,g,b,k)=>{ for(const s of[1,-1]){ const dry=1-sunk[li++]; _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); _b.subVectors(cam.position,_a).normalize(); const c=_b.dot(fw)*dir; put(_a.applyMatrix4(cam.matrixWorldInverse),r,g,b,k*(p[3]??1)*sstep(.05,.60,c)*dry); if(!p[0]) break; } };
   for(const p of spec.tails) lamp(p,-1,1,.055,.02,(tailK*lerp(1.5,.9,dark)+dark*.32+.08)*GV.fl); for(const p of spec.heads) lamp(p,1,.55,.75,1,Math.max(.26,on*.8)*GV.fl);
   for(;n<FLN;) put(_a,0,0,0,0);
   for(const a of['position','cl','sz']) flG.attributes[a].needsUpdate=true; }
+/* Lamps under water: their halo, streaks and beam in the air go out, the water shader draws them instead, bent and blurred by the surface.
+   sunk: how deep each lamp is, 0 dry, 1 under water; tail lamps first, in the same order as flares() */
+const sunk=new Float32Array(FLN);
+function sunkStep(on){ let n=0,i=0; const S=U.uLs.value;
+  for(const[L,glows,e]of[[spec.tails,vis.tails,-(.10+.25*dark+1.1*tailK)*GV.tail],[spec.heads,vis.glows,(.35+1.5*on)*GV.head]]){ let j=0; for(const p of L) for(const s of p[0]?[1,-1]:[1]){
+    _a.set(p[0]*s,p[1]-COMY,p[2]).applyQuaternion(carG.quaternion).add(car.p); const wl=waterLevel(_a.z), h=wl<-1e8?0:wv.on?wv.h[wW(Math.round(_a.z/WCL))*WN+wW(Math.round(_a.x/WCL))]:0, k=wl<-1e8?0:sstep(-.05,.10,wl+h-_a.y);
+    sunk[i++]=k; glows[j++].material.opacity*=1-k; if(k>.01&&n<S.length) S[n++].set(_a.x,_a.y,_a.z,e*k*(p[3]??1)); } }
+  U.uLd.value.set(fw.x,fw.y,fw.z,n); }
 let tailK=0;
 
 /* ================= car model ================= */
@@ -1885,6 +1902,10 @@ function step(h){
     if(e>0){ t1.set(-sd,0,sd*dc).normalize(); const vn=pv.dot(t1),N=clamp(38000*e-3000*vn,0,40000)*kM; Fc.copy(t1).multiplyScalar(N); addF(Fc,rel); car.hit=Math.max(car.hit,N/kM*8e-6); if(vn<-1.5)car.hitRock=Math.max(car.hitRock||0,-vn/9); } }
   for(const o of near) if(o.kind>=2) for(const z of spec.sph){ rel.copy(fw).multiplyScalar(z); hub.copy(car.p).add(rel); t1.set(hub.x-o.x,hub.y-o.y-o.h*.25,hub.z-o.z); if(o.kind>=3) t1.y=0; const l=t1.length(),e=o.r*.9+.95-l;
     if(e>0&&l>.01){t1.divideScalar(l);pv.crossVectors(car.w,rel).add(car.v);const N=clamp(70000*e-4000*pv.dot(t1),0,70000)*kM;Fc.copy(t1).multiplyScalar(N);addF(Fc,rel);car.hit=Math.max(car.hit,N/kM*7e-6);scrape=true;const im=Math.max(0,-pv.dot(t1))/9;if(!o.touched||im>.25){car.hitRock=Math.max(car.hitRock||0,im);car.hitPan=t1.dot(lf)*.5}o.touched=1} }
+  // water rocks the car: slow uneven roll, pitch and heave, weaker at speed, stronger while the wheels churn. hullWaves() keeps time with it
+  { let d=0,c=0; for(const w of car.wheels){ d+=Math.min(1,w.wet/.30)/NW; if(w.wet>.02) c+=Math.min(1,Math.abs(w.om*w.r-vf)/9)/NW; } car.afloat=damp(car.afloat||0,d,2.5,h); car.churn=damp(car.churn||0,c,4,h); car.bob=((car.bob||0)+h)%628.3185;
+    const lift=1-ground/NW,k=car.afloat*(1-.7*clamp(sp/14,0,1))*(1+.5*car.churn)*(1-.75*lift)*kM,b=car.bob; if(lift>0&&car.afloat>.05){ t1.copy(car.w).addScaledVector(up,-car.w.dot(up)); T.addScaledVector(t1,-3200*kM*lift*car.afloat).addScaledVector(t1.crossVectors(up,UP),5000*kM*lift*car.afloat); } // off the bed only the water holds it level
+    if(k>.01&&up.y>.5){ T.addScaledVector(fw,k*1350*(Math.sin(b*3.1)+.45*Math.sin(b*4.7+1.3))).addScaledVector(lf,k*2000*(Math.sin(b*2.5+1)+.45*Math.sin(b*3.9))); f.y+=k*1100*Math.sin(b*4.3); } }
   // drag and light driver assists
   if(ground&&up.y<.90){ t1.crossVectors(up,UP); T.addScaledVector(t1,15000*kM).addScaledVector(fw,-1800*kM*car.w.dot(fw)); }
   f.addScaledVector(car.v,-(45+1.5*sp)*spec.drag); { // stability assist: turn the nose back towards the direction of travel (off with the handbrake)
@@ -2190,13 +2211,26 @@ function rebase(){ if(Math.hypot(car.p.x-org.x,car.p.z-org.z)<400) return; const
 /* ================= waves =================
    A small wave simulation in a window that travels with the car: a wrapping grid tied to the world. Wheels push the water
    down and aside, falling drops make rings, shallow shores swallow the waves. The water shader reads height and foam. */
-const WCL=.25, wv={h:new Float32Array(WN*WN),v:new Float32Array(WN*WN),f:new Float32Array(WN*WN),m:new Float32Array(WN*WN),x:1e9,z:1e9,acc:0,e:0,on:false};
+const WCL=.25, wv={h:new Float32Array(WN*WN),v:new Float32Array(WN*WN),f:new Float32Array(WN*WN),m:new Float32Array(WN*WN),gx:new Float32Array(WN*WN),gz:new Float32Array(WN*WN),f2:new Float32Array(WN*WN),ge:0,x:1e9,z:1e9,acc:0,e:0,on:false};
 const wW=k=>((k%WN)+WN)%WN, wL=new Int32Array(WN).map((_,i)=>wW(i-1)), wR=new Int32Array(WN).map((_,i)=>wW(i+1));
-function wCell(i,j,wl){ const k=wW(j)*WN+wW(i),x=i*WCL,z=j*WCL; wv.h[k]=wv.v[k]=wv.f[k]=0; if(wl===undefined) wl=waterLevel(z); wv.m[k]=wl<-1e8?-1:wl-groundNear(x,z); }
+function wCell(i,j,wl){ const k=wW(j)*WN+wW(i),x=i*WCL,z=j*WCL; wv.h[k]=wv.v[k]=wv.f[k]=wv.gx[k]=wv.gz[k]=0; if(wl===undefined) wl=waterLevel(z); wv.m[k]=wl<-1e8?-1:wl-groundNear(x,z); }
 // push the surface: radius, height change (negative presses it down), foam
 function stamp(x,z,R,a,fo=0){ if(!wv.on) return; const H=WN/2-2,i0=Math.max(Math.ceil((x-R)/WCL),wv.x-H),i1=Math.min(Math.floor((x+R)/WCL),wv.x+H),j0=Math.max(Math.ceil((z-R)/WCL),wv.z-H),j1=Math.min(Math.floor((z+R)/WCL),wv.z+H);
   for(let j=j0;j<=j1;j++)for(let i=i0;i<=i1;i++){ const u=((i*WCL-x)**2+(j*WCL-z)**2)/(R*R); if(u>=1) continue; const k=wW(j)*WN+wW(i),q=(1-u)**2; if(wv.m[k]<=0) continue; wv.h[k]+=a*q; if(fo) wv.f[k]=Math.min(1.2,wv.f[k]+fo*q); } if(i1>=i0&&j1>=j0) wv.e=1; }
-function waveSim(){ const{h,v,f,m}=wv; let e=0;
+// a current on the surface, m/s: away from the point at speed a, plus a stream (sx,sz). It only carries foam
+function current(x,z,R,a,sx,sz,q){ if(!wv.on) return; const H=WN/2-2,n=Math.ceil(R/WCL),ci=Math.round(x/WCL),cj=Math.round(z/WCL);
+  for(let j=Math.max(cj-n,wv.z-H);j<=Math.min(cj+n,wv.z+H);j++)for(let i=Math.max(ci-n,wv.x-H);i<=Math.min(ci+n,wv.x+H);i++){ const dx=i*WCL-x,dz=j*WCL-z,r=Math.hypot(dx,dz)/R; if(r>=1) continue; const k=wW(j)*WN+wW(i); if(wv.m[k]<=0) continue;
+    const w=q*(1-r*r),e=a*Math.min(1,r*3)/(r*R+.01); wv.gx[k]+=(dx*e+sx-wv.gx[k])*w; wv.gz[k]+=(dz*e+sz-wv.gz[k])*w; } wv.ge=1; }
+function foamFlow(){ const{f,f2,gx,gz,m}=wv,K=1/60/WCL; let e=0; // foam moves with the current, so it spreads out and thins instead of lying where it was made
+  for(let j=0;j<WN;j++){ const o=j*WN,a=wL[j]*WN,b=wR[j]*WN; for(let i=0;i<WN;i++){ const k=o+i,l=o+wL[i],r=o+wR[i];
+    const u=gx[k]=gx[k]*.955+(gx[l]+gx[r]+gx[a+i]+gx[b+i])*.0085,w=gz[k]=gz[k]*.955+(gz[l]+gz[r]+gz[a+i]+gz[b+i])*.0085,q=Math.abs(u)+Math.abs(w); if(q>e)e=q;
+    if(q<.02||m[k]<=0){ f2[k]=f[k]; continue } const x=i-u*K,z=j-w*K,x0=Math.floor(x),z0=Math.floor(z),s=x-x0,t=z-z0,A=wW(z0)*WN,B=wW(z0+1)*WN,X=wW(x0),Y=wW(x0+1);
+    f2[k]=((f[A+X]*(1-s)+f[A+Y]*s)*(1-t)+(f[B+X]*(1-s)+f[B+Y]*s)*t)*(.994-Math.max(0,gx[r]-gx[l]+gz[b+i]-gz[a+i])*K*.28); } }
+  wv.f=f2; wv.f2=f; wv.ge=e; }
+/* A car standing in the water is never quite still: it rocks (step() pushes it with the same phase) and sends out one ring after another */
+function hullWaves(dt){ const k=car.afloat||0; if(k<.03) return; const t=car.bob,L=spec.half[1],hw=spec.half[0],A=dt*k*2.7*(1+.5*(car.churn||0));
+  for(const u of[-1,1]) for(const q of[-.75,0,.75]){ const x=car.p.x+lf.x*u*hw+fw.x*q*L,z=car.p.z+lf.z*u*hw+fw.z*q*L; stamp(x,z,.95,A*(.40*Math.cos(t*4.3)+.20*Math.cos(t*6.7+q)+u*.22*Math.cos(t*3.1)-q*.22*Math.cos(t*2.5+1)),A*.05); } }
+function waveSim(){ if(wv.ge>.02) foamFlow(); const{h,v,f,m}=wv; let e=0;
   for(let j=0;j<WN;j++){ const o=j*WN,a=wL[j]*WN,b=wR[j]*WN; for(let i=0;i<WN;i++){ const k=o+i,l=o+wL[i],r=o+wR[i],d=m[k]; if(d<=-.12){v[k]=0;continue}
       v[k]=(v[k]+(h[l]+h[r]+h[a+i]+h[b+i]-4*h[k])*(d>.9?.05:.022+.031*Math.max(0,d)))*(d>.10?.992:.93); f[k]=f[k]*.982+(f[l]+f[r]+f[a+i]+f[b+i])*.0028; } }
   const H=WN/2; for(let j=0;j<WN;j++){ const dj=Math.abs(wW(j-wv.z+H)-H); for(let i=0;i<WN;i++){ const k=j*WN+i; let q=h[k]+v[k]; if(m[k]<=-.12) q=0; else{ q*=m[k]>.06?.9985:.94; if(H-Math.max(dj,Math.abs(wW(i-wv.x+H)-H))<7){q*=.86;v[k]*=.86} } h[k]=q=q>.45?.45:q<-.45?-.45:q; q=Math.abs(q)+f[k]*.2; if(q>e)e=q; } }
@@ -2207,9 +2241,9 @@ function waveStep(dt){ const cz=Math.round(car.p.z/WCL),cx=Math.round(car.p.x/WC
   const row=j=>{const wl=waterLevel(j*WCL);for(let i=-H;i<H;i++)wCell(wv.x+i,j,wl)}, col=i=>{for(let j=-H;j<H;j++)wCell(i,wv.z+j)};
   while(wv.z<cz){wv.z++;row(wv.z+H-1)} while(wv.z>cz){wv.z--;row(wv.z-H)} while(wv.x<cx){wv.x++;col(wv.x+H-1)} while(wv.x>cx){wv.x--;col(wv.x-H)}
   // each wheel carries a hollow: filling the old one and pressing the new one leaves the wake behind
-  const sp=Math.hypot(car.v.x,car.v.z); for(const w of car.wheels){ const q=w.wp,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,a=w.wet>.02?Math.min(.27,w.wet*.55)*(.35+.65*Math.min(1,sp/12)):0,R=.42+w.r*.5;
-    if(q) stamp(q.x,q.z,R,q.a); if(a){ stamp(x,z,R,-a,dt*(sp*.42+Math.min(2,w.slip)*5)); const s=Math.sign(w.x)*(w.r+.35); stamp(x+lf.x*s,z+lf.z*s,.6,a*dt*sp*.55); w.wp={x,z,a} } else w.wp=null; }
-  wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
+  const sp=Math.hypot(car.v.x,car.v.z); for(const w of car.wheels){ const q=w.wp,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,a=w.wet>.02?Math.min(.36,w.wet*.72)*(.35+.65*Math.min(1,sp/12)):0,R=.42+w.r*.5;
+    if(q) stamp(q.x,q.z,R,q.a); if(a){ stamp(x,z,R,-a,dt*(sp*.42+Math.min(2,w.slip)*3)); const sv=w.om*w.r-car.v.dot(fw),P=Math.min(1.3,Math.abs(sv)/9)*Math.min(1,w.wet/.2); if(P>.04){ const j=(Math.random()-.5)*2.4*P,b=-Math.sign(sv)*2.6*P; current(x,z,1.5+1.5*P,.6+2.6*P,fw.x*b+lf.x*j,fw.z*b+lf.z*j,Math.min(1,dt*9)); stamp(x+(Math.random()-.5)*1.6,z+(Math.random()-.5)*1.6,.7,(Math.random()-.5)*dt*4*P,dt*2.2*P); } const s=Math.sign(w.x)*(w.r+.35); stamp(x+lf.x*s,z+lf.z*s,.6,a*dt*sp*.55); w.wp={x,z,a} } else w.wp=null; }
+  hullWaves(dt); wv.acc=Math.min(wv.acc+dt,.05); let ran=false; while(wv.acc>=1/60){ wv.acc-=1/60; if(wv.e>.002){waveSim();ran=true} }
   if(ran){ const T=THREE.DataUtils.toHalfFloat; for(let k=0;k<WN*WN;k++){hWD[k*2]=T(wv.h[k]);hWD[k*2+1]=T(wv.f[k])} hWT.needsUpdate=true; }
   wU.set(wv.x*WCL,wv.z*WCL,1/(WN*WCL),wv.e>.002?1:0); }
 /* ================= splashes =================
@@ -2250,6 +2284,8 @@ function wheelWater(w,dt,sp){ const r=Math.random,x=car.p.x+lf.x*w.x+fw.x*w.z,z=
   if(locked(w,sp)){ const d=car.v.x/sp,g=car.v.z/sp; spout(x+d*w.r,y,z+g*w.r,car.v.x*(.85+.35*r())-g*(r()-.5)*4,(1.2+3.6*e)*(.6+.6*r()),car.v.z*(.85+.35*r())+d*(r()-.5)*4,e,(.3+1.6*e)*wetK) }
   const S=(clamp(spin*.11+.42*(w.om>=0?car.thr:input.brake)*Math.min(1,Math.abs(w.om)*w.r/4),0,1.4)+(car.boost?.25:0))*q; w.jet=S; if(S>.06){ // every driven wheel throws a fountain up and back under power, a spinning one much more, with the mud of the bed
     const g=Math.sign(w.om)||1,b=1.5+4*S; spout(x-fw.x*g*w.r*.6,y+.05,z-fw.z*g*w.r*.6,car.v.x*.45-fw.x*g*b,2.4+4.4*S,car.v.z*.45-fw.z*g*b,S,1.9*S*wetK*(NW>4?.8:1));
+    for(let n=S*2.2*wetK;n>0&&r()<n;n--){ const a=r()*6.283,d=w.r*.6+r()*(1+1.8*S),c=Math.cos(a),s=Math.sin(a),X=x+c*d,Z=z+s*d; if(groundAt(X,Z)>wl-.04) continue; // the surface around boils: short drops jump up and leave rings
+      puff(X,y,Z,car.v.x*.3+c*(.5+r()*1.6),.9+r()*(1.2+1.6*S),car.v.z*.3+s*(.5+r()*1.6),.16+r()*.30,1,.45+r()*.4,r()<.8?6:7); if(r()<.4) stamp(X,Z,.45,-.07*Math.min(1,S+.3),.22); }
     if(r()<S*.8*wetK) puff(x-fw.x*g*.3,y,z-fw.z*g*.3,car.v.x*.4-fw.x*g*b*r()+(r()-.5)*2,2+4*S*r(),car.v.z*.4-fw.z*g*b*r()+(r()-.5)*2,.16+r()*.3,1,1.6,9); if(r()<S*.16) puff(x,y,z,car.v.x*.4-fw.x*g*b+(r()-.5)*2,2.5+3*r(),car.v.z*.4-fw.z*g*b+(r()-.5)*2,.3+r()*.4,1,2.4,8); } }
 // a wheel that slides without turning (handbrake or locked by the brake) ploughs: everything flies ahead of it, not behind
 const locked=(w,sp)=>sp>2.5&&((input.hand>0&&!w.front)||Math.abs(w.om)*w.r<sp*.35);
@@ -2585,8 +2621,9 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
       #include <colorspace_fragment>
     }`})); m.renderOrder=6.45;m.frustumCulled=false;scene.add(m);return m})();
 const _bm=new THREE.Matrix4(), frac=v=>v-Math.floor(v);
-function beamStep(on){ const k=GV.beam*GV.head,h=spec.heads[0]; beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
-  beamU.uBG.value=-h[1]+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
+function beamStep(on){ const h=spec.heads[0]; loc(_a,0,h[1]-COMY,h[2]); // the beam in the air ends at the water, and there is none from a lamp under it
+  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
+  beamU.uBG.value=Math.max(-h[1],Math.min(wet,0))+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
   const c=motes.position.copy(car.p).addScaledVector(fw,8.2); c.y+=.3; beamU.uMC.value.set(frac(c.x/MOX),frac(c.y/MOY),frac(c.z/MOX)); beamU.uMO.value.copy(c).sub(car.p); }
 
 /* ================= pose the visible car ================= */
@@ -2630,9 +2667,9 @@ function pose(dt){
   flag.position.set(P.getX(7),P.getY(7)-.08,P.getZ(7)); flag.rotation.set(0,Math.PI/2+Math.sin(clock*9)*.25+Math.PI,0); flag.rotation.y=-Math.PI/2+Math.sin(clock*13)*.3;
   { arc(U.uTh.value,D9[0].d); const q=tunnelIn(car.p.z); inTun=sstep(-1,9,q); woods=damp(woods,at(cam.position.z).f,2.5,dt); U.uCar.value=damp(U.uCar.value,q>0?0:sstep(-.05,.45,clearance(car.p.x,car.p.y+.6,car.p.z,D9[0].d,1.45)+.05),10,dt); U.uCamb.value=1-.45*inTun-.10*woods; }
   // headlights fade in at dusk and inside tunnels
-  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>s.scale.setScalar((.45+on*.9)*s.userData.k)); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
+  { const on=Math.max(dark,inTun,woods*sstep(.50,.25,U.uSd.value.y))*lampK; lampOn=on; beamStep(on); U.uHi.value=damp(U.uHi.value,on*3.4*GV.head,5,dt); cam.updateMatrixWorld(); U.uHp.value.copy(loc(_a,0,spec.heads[0][1]-COMY+.12,spec.heads[0][2]-.2)).applyMatrix4(cam.matrixWorldInverse); U.uHd.value.copy(fw).addScaledVector(up,-.09).normalize().transformDirection(cam.matrixWorldInverse); vis.glows.forEach(s=>{s.material.opacity=1;s.scale.setScalar((.45+on*.9)*s.userData.k)}); lampF.color.setRGB(2.5+on*4,3.2+on*4.5,4+on*5); }
   const br=car.brk>100||input.hand; tailK=damp(tailK,br?1:0,br?22:9,dt); lampR.color.setRGB(lerp(.36+.14*dark,1,tailK),lerp(.006,.022,tailK),lerp(.003,.008,tailK)); vis.tails.forEach(s=>{s.material.opacity=lerp(.22+.25*dark,1,tailK);s.scale.setScalar(lerp(.42,1.05,tailK)*s.userData.k)});
-  U.uTk.value=(tailK*lerp(2.1,1.7,dark)+dark*.16)*GV.tail; U.uKp.value.copy(car.p);U.uKf.value.copy(fw);U.uKu.value.copy(up); U.uTp.value.copy(loc(_a,0,spec.tails[0][1]-COMY-.05,spec.tails[0][2]-.12)).applyMatrix4(cam.matrixWorldInverse); flares(dt,lampOn,br);
+  U.uTk.value=(tailK*lerp(2.1,1.7,dark)+dark*.16)*GV.tail; U.uKp.value.copy(car.p);U.uKf.value.copy(fw);U.uKu.value.copy(up); U.uTp.value.copy(loc(_a,0,spec.tails[0][1]-COMY-.05,spec.tails[0][2]-.12)).applyMatrix4(cam.matrixWorldInverse); sunkStep(lampOn); flares(dt,lampOn,br);
   vis.flames.forEach(s=>{s.scale.setScalar(car.boost?.55+Math.random()*.35:.001);s.material.color.setHex(Math.random()<.5?0x7fb0ff:0xffa050)});
   sunL.target.position.copy(car.p); if(swap.on==1) sunL.target.position.add(_a.copy(swap.p).sub(car.p).clampLength(0,6)); sunL.position.copy(sunL.target.position).addScaledVector(sunV,35);
 }

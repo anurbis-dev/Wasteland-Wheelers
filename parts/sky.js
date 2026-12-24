@@ -262,6 +262,8 @@ const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-s
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
+// lamps under water: place and strength (below zero for a tail lamp), then the car's direction and how many there are
+U.uLs={value:Array.from({length:12},()=>new THREE.Vector4())};U.uLd={value:new THREE.Vector4()};
 const waveFn=`uniform sampler2D uWH;uniform vec4 uWO;
   float waveK(vec2 p){vec2 d=abs(p-uWO.xy)*uWO.z;return uWO.w*(1.-smoothstep(.37,.48,max(d.x,d.y)));}
   vec2 waveAt(vec2 p){return texture2D(uWH,p*uWO.z+${(.5/WN).toFixed(6)}).rg;}
@@ -284,16 +286,22 @@ const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0)
 const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:U,
   vertexShader:`${waveFn}attribute vec3 dep;attribute vec4 aux;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform float uT;void main(){vD=dep;vA=aux;vec3 p=position;w=(modelMatrix*vec4(p,1.)).xyz;
     p.y+=(sin(w.x*.9+uT*1.3)+sin(w.z*.7-uT*1.1))*.018*clamp(dep.x*2.,0.,1.);vH=waveLow(w.xz)*smoothstep(.0,.16,dep.x);p.y+=vH;w.y+=vH;vec4 m=modelViewMatrix*vec4(p,1.);vp=m.xyz;gl_Position=projectionMatrix*m;}`,
-  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;${litPars}${cabCut}${hazeFn}${waveFn}
+  fragmentShader:`uniform sampler2D uN;uniform vec3 uZe,uSC,uAC;uniform float uT,uFd;varying vec3 vD;varying vec4 vA;varying vec3 w,vp;varying float vH;uniform vec4 uLs[12],uLd;${litPars}${cabCut}${hazeFn}${waveFn}
   vec2 grad(vec2 p){float e=.014,h=texture2D(uN,p).r;return vec2(h-texture2D(uN,p+vec2(e,0.)).r,h-texture2D(uN,p+vec2(0.,e)).r);}
   float web(vec2 p){float a=texture2D(uN,p+vec2(uT*.011,uT*.007)).r,b=texture2D(uN,p*1.13+vec2(.4-uT*.009,uT*.012)).r;return smoothstep(.075,.0,abs(a-b));}
+  // a lamp below the surface: the view ray bends on the ripples, the spot spreads and turns green with the length of its way through the water
+  vec3 sunkLamps(vec3 V,vec2 g){ g=g*2.2+(grad(w.xz*.21+vec2(uT*.021,-uT*.017))+grad(w.zx*.47-vec2(uT*.03,uT*.024))*.6)*1.5; vec3 T=refract(V,normalize(vec3(g.x,1.,g.y)),.752),o=vec3(0.);
+    for(int i=0;i<12;i++){ if(float(i)>=uLd.w)break; vec4 l=uLs[i]; vec3 P=l.xyz-w,D=l.w<0.?-uLd.xyz:uLd.xyz; float R=length(P); if(R>5.)continue; float s=max(dot(P,T),0.),b=.09+.26*s; vec3 q=P-T*s; float r2=dot(q,q);
+      float core=exp(-r2/(b*b))*.022/(b*b)*smoothstep(-.05,.5,dot(-T,D)),halo=exp(-sqrt(r2+.03)*2.6)*.30*smoothstep(-.75,.65,dot(-P,D)/max(R,.05));
+      o+=abs(l.w)*(core+halo)*exp(-(s+R*.35)*vec3(2.6,.42,.42))*(l.w<0.?vec3(1.6,.05,.02):vec3(.75,.92,1.)); }
+    return o; }
   void main(){ if(vD.x+vH<-.02||cabD(w)<0.)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
     float churn=vD.z*exp(-vD.y*vD.y*.045);
     vec2 g=grad(w.xz*.033+vec2(uT*.010,uT*.006))*1.1+grad(w.zx*.085+vec2(-uT*.016,uT*.013))*.9*(.4+.6*nearK)+grad(w.xz*.27+vec2(uT*.03,-uT*.05))*(.35*nearK+churn*1.6);
     // rings spreading from the falls
     float ring=sin(vD.y*3.2-uT*5.)*exp(-vD.y*.16)*vD.z; g*=mix(.22,.62,nearK)*clamp(-V.y*5.+.25,.25,1.);
     g*=1.5; float wF=0.,wC=0.,wK=waveK(w.xz); vec2 wS=vec2(0.);
-    if(wK>.001){ vec2 c=waveAt(w.xz); wS=vec2(waveAt(w.xz-vec2(.2,0.)).r-waveAt(w.xz+vec2(.2,0.)).r,waveAt(w.xz-vec2(0.,.2)).r-waveAt(w.xz+vec2(0.,.2)).r)*2.5*wK; g+=wS*1.7+grad(w.xz*.4+vec2(uT*.05,-uT*.04))*min(1.,length(wS)*2.+c.g)*1.2; wF=c.g*wK; wC=smoothstep(.05,.16,c.r)*smoothstep(.12,.5,length(wS))*wK; }
+    if(wK>.001){ vec2 c=waveAt(w.xz); wS=vec2(waveAt(w.xz-vec2(.2,0.)).r-waveAt(w.xz+vec2(.2,0.)).r,waveAt(w.xz-vec2(0.,.2)).r-waveAt(w.xz+vec2(0.,.2)).r)*2.5*wK; g+=wS*2.1+grad(w.xz*.4+vec2(uT*.05,-uT*.04))*min(1.,length(wS)*2.+c.g)*1.2; wF=c.g*wK; wC=smoothstep(.05,.16,c.r)*smoothstep(.12,.5,length(wS))*wK; }
     vec3 n=normalize(vec3(g.x,1.,g.y)); vec3 r=reflect(V,n); r.y=abs(r.y)+.02;
     float fst=clamp(vA.w-1.,0.,1.),vis=sunVis(vA.xy)*(1.-.55*fst),F=.025+.975*pow(1.-max(dot(-V,n),0.),4.2); vec3 lit=uAC+uSC*(.30+.70*vis);
     // reflected canyon walls with strata, then sky above them
@@ -305,6 +313,7 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
     k*=clamp(1.+dot(wS,normalize(uSd.xz+1e-4))*1.5*sign(uSd.y)*(.5+.5*vis),.45,1.9); // slopes facing the light are brighter
     k=mix(k,sk,F*.80);
     vec3 S=normalize(uSd.y>-.01?uSd:-uSd); float sp=max(dot(normalize(r),S),0.); k+=uSC*vis*(pow(sp,420.)*22.+pow(sp,40.)*.22);
+    if(uLd.w>.5) k+=sunkLamps(V,g);
     // shore foam: two bands that breathe with the depth, plus white water below the falls
     float nz=texture2D(uN,w.xz*.21+vec2(uT*.02,-uT*.013)).b, nw=texture2D(uN,w.xz*.06+vec2(-uT*.03,uT*.02)).r;
     float edge=smoothstep(.11,.0,abs(dp-.05-.05*sin(uT*.9+nw*9.)))*.9+smoothstep(.07,.0,abs(dp-.24-.07*sin(uT*.7+nw*12.)))*.55;
