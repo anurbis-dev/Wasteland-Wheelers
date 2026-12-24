@@ -1888,7 +1888,8 @@ function step(h){ physT+=h;
     const fh=Math.hypot(wf.x,wf.z)||1,ux=wf.x/fh,uz=wf.z/fh; let hc=-1e9;onRock=0;
     for(let k=-3;k<=3;k++){const a=k*.155; hc=Math.max(hc,surf(hub.x+ux*a,hub.z+uz*a)+Math.sqrt(WR0*WR0-a*a))}
     if(!onRock) hc-=w.sink||0; w.rock=onRock; const wl=waterLevel(hub.z); w.wet=wl>-1e8?clamp(wl-(hub.y-WR0),0,1.5):0;
-    if(w.wet>.02){ t1.copy(car.v).multiplyScalar(-w.wet*(260+34*sp)); t1.y+=w.wet*2600; addF(t1.clampLength(0,9000),rel); }
+    if(w.wet>.02){ t1.copy(car.v).multiplyScalar(-w.wet*(260+34*sp)); t1.y+=w.wet*2600; addF(t1.clampLength(0,9000),rel);
+      const row=clamp((w.om*WR0-pv.dot(wf))/8,-1,1)*w.wet*520; addF(t1.set(ux*row,0,uz*row),rel); } // the treads row: a car that floats off the bed still crawls where the wheels turn it
     normalAt(hub.x,hub.z,w.n); const pen=(hc-hub.y)*w.n.y; let Fn=0,upF=0; w.con=pen>0; w.pen=Math.max(0,pen); w.slip*=1-h*8;
     if(pen>0&&up.y>-.2){ ground++;
       Fn=clamp(KT*Math.max(1,w.q)*pen-CT*pv.dot(w.n),0,42000*Math.max(1,w.q));
@@ -1907,7 +1908,7 @@ function step(h){ physT+=h;
       upF=Fc.dot(up); Fc.addScaledVector(up,-upF);
       w.cp.copy(hub).addScaledVector(w.n,-WR0+Math.max(0,pen));
       t1.copy(rel).addScaledVector(up,-WR0*.25); addF(Fc,t1);
-    } else { w.hold=false; w.om+=h/7*(drive/NW*WR0*.5); w.om*=1-h*(.05+(car.brk?12:0)+(!front&&input.hand?15:0)); w.om=clamp(w.om,-110,110) }
+    } else { w.hold=false; w.om+=h/7*(drive/NW*WR0*.5); w.om*=1-h*(.05+1.8*Math.min(1,w.wet/.4)+(car.brk?12:0)+(!front&&input.hand?15:0)); w.om=clamp(w.om,-110,110) }
     w.fn=Fn;
     // quarter-car: progressive spring, asymmetric damper, anti-roll bar, bump stops
     const x=w.s-(SREST-SAG); let Fs=w.q*(KS*x+K3*x*x*x+(w.sv>0?CB:CR)*w.sv+KROLL*(w.s-o.s));
