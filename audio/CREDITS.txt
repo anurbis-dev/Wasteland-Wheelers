@@ -5,5 +5,5 @@ Surface loops (sand, gravel, water) are granular mixes of those recordings with 
 
 music-drive, music-mood, wind, crickets, birds: synthesized for this project, no third-party samples.
 
-start, stop, scrub, brush, twig, stone, tree, metal: mixed by tests/tools/sounds.py from CC0 recordings of Kenney (Impact Sounds)
-and OpenGameArt authors, npm package game-sound-effects; the starter motor itself is synthesized.
+start, stop, scrub, brush, twig, stone, tree, metal, susp, rattle: mixed by tests/tools/sounds.py from CC0 recordings of Kenney (Impact Sounds, RPG Audio)
+and OpenGameArt authors, npm package game-sound-effects; the starter motor and the reverse gear are synthesized.
