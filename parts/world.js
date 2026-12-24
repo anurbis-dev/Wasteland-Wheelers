@@ -37,7 +37,7 @@ function at(z){ const k=Math.floor(z),f=z-k,a=sectI(k),b=sectI(k+1),g=1-f;
   S.w=a.w*g+b.w*f;S.ro=a.ro*g+b.ro*f;S.pl=a.pl*g+b.pl*f;S.sm=a.sm*g+b.sm*f;S.o=a.o*g+b.o*f;S.tn=a.tn*g+b.tn*f;S.rk=a.rk*g+b.rk*f;S.kl=a.kl*g+b.kl*f;S.kr=a.kr*g+b.kr*f;S.kn=a.kn*g+b.kn*f;S.f=a.f*g+b.f*f; return S; }
 // oasis lakes: one per zone, on a random side, with a shallow ford across the track
 const lakes=new Map();
-function lakeAt(i){ let L=lakes.get(i); if(!L){ const zc=(i+.5)*SEG,b=relief(zc); L={zc,b,lvl:b-.35,sd:h2(i,301)<.5?1:-1,zf:zc+37}; 
+function lakeAt(i){ let L=lakes.get(i); if(!L){ const zc=(i+.5)*SEG,b=relief(zc); L={zc,b,lvl:b-.35,tur:.45,sd:h2(i,301)<.5?1:-1,zf:zc+37}; 
   // waterfalls: 0 tall ribbon, 1 stepped cascade, 2 wide curtain, 3 split strands
   const R=k=>h2(i,320+k), kinds=[1,0,2,3], a=i==1?0:(R(0)*4|0), n=2+(R(1)<.6?1:0); L.falls=[];
   for(let k=0;k<n;k++){ const kind=kinds[(a+k)%4]; L.falls.push({kind,z:zc+[0,-23,21][k]+(R(4+k)-.5)*5,w:[3.2,4.4,9.5,5.5][kind]*(k?.72:1),hk:(k?.34:.56)+R(8+k)*.16,main:!k,seed:R(12+k)*50}); }
@@ -53,9 +53,9 @@ function gapAt(z,sd){ const L=lakeNear(z); if(L){ if(sd==L.sd) return 0; const s
 /* craters punched into soft sand by hard landings: {x,z,r,d} */
 const craters=[];
 const crH=(u,d)=>u<1?-d*(1-u*u)**2+.30*d*Math.exp(-((u-1.12)**2)*30):.30*d*Math.exp(-((u-1.12)**2)*30);
-// forest streams: three per zone, each fed by a fall from the overhanging cliff and crossing the road
+// forest streams: three per zone, one clear, one murky (tur, see waterMat) and one in between, each fed by a fall from the overhanging cliff and crossing the road
 const strC=new Map(), NOSTR=[];
-function streamsAt(i){ let L=strC.get(i); if(!L){ L=[]; const a=h2(i,350)<.5?1:-1; for(let k=0;k<3;k++){ const zc=i*SEG+52+k*66+(h2(i,351+k)-.5)*18,b=relief(zc); L.push({stream:1,zc,b,lvl:b-.26,sd:k%2?-a:a,ph:h2(i,354+k)*6,falls:[{kind:4,z:zc,w:2.6+2.6*h2(i,357+k),hk:.50+.22*h2(i,360+k),main:true,seed:h2(i,363+k)*50}]}); } strC.set(i,L); } return L; }
+function streamsAt(i){ let L=strC.get(i); if(!L){ L=[]; const a=h2(i,350)<.5?1:-1; for(let k=0;k<3;k++){ const zc=i*SEG+52+k*66+(h2(i,351+k)-.5)*18,b=relief(zc); L.push({stream:1,tur:[.04+.10*h2(i,370),.82+.18*h2(i,371),h2(i,372)][(k+(h2(i,373)*3|0))%3],zc,b,lvl:b-.26,sd:k%2?-a:a,ph:h2(i,354+k)*6,falls:[{kind:4,z:zc,w:2.6+2.6*h2(i,357+k),hk:.50+.22*h2(i,360+k),main:true,seed:h2(i,363+k)*50}]}); } strC.set(i,L); } return L; }
 const streamsNear=z=>{const i=Math.floor(z/SEG);return typeOf(i)==FOREST?streamsAt(i):NOSTR};
 const streamNear=z=>{for(const q of streamsNear(z)) if(Math.abs(z-q.zc)<8.5) return q; return null};
 const waterLevel=z=>{const L=lakeNear(z);if(L) return Math.abs(z-L.zc)<62?L.lvl:-1e9; const q=streamNear(z);return q?q.lvl:-1e9};
