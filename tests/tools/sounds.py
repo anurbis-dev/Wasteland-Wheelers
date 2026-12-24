@@ -60,3 +60,17 @@ for k in range(1,4):
     save(f'tree{k}',fade(mix(1.1,(I('impactWood_heavy',k,.62),0,1.),(I('impactPlank_medium',k,.72),.003,.8),(O(f'wood_chop-{k+1}',.7),0,.45),(crack(twig[k%2]),.05,.30),(band(leaf[[0,2,4][k-1]],500),.10,.30)),.001,.35))
 # bodywork: bent sheet metal under a hard blow
 for k in (1,2): save(f'metal{k}',fade(mix(1.2,(O(f'car_crash-{k}',.92),0,1.),(I('impactPlate_heavy',k,.7),0,.6),(I('impactTin_medium',k,.7),.01,.35)),.001,.3))
+# suspension after a jump: tyre and bump stop thud, oil hissing through the damper, the spring groaning on the way in and out
+G=lambda k,r: norm(load(f'rpg-audio/creak{k}',r))
+for k in range(1,4):
+    t=np.arange(int(.5*R))/R; hiss=norm(band(noise(.5),700,4200))*(np.exp(-t/.05)*np.minimum(1,t/.012)+.45*np.exp(-((t-.24)/.06)**2)); groan=band(G(k,.62+.06*k),90,2600)[:int(.5*R)]
+    thump=np.sin(2*np.pi*(46*t+22*.06*(1-np.exp(-t/.06))))*np.exp(-t/.07)
+    save(f'susp{k}',fade(mix(.75,(thump,0,.9),(I('impactSoft_heavy',k,.6),0,.7),(I('impactPunch_heavy',k,.6),.012,.45),(hiss,.01,.42),(fade(groan,.02,.2),.05,.40)),.001,.25))
+# loose bodywork that shakes when the car comes down: panels, latches and a chain, dying away
+for k in (1,2,3):
+    hits=[(I('impactTin_medium' if j%2 else 'impactMetal_light',(k+j)%5,.7+.09*((j*k)%4)),.035+.062*j+.012*rng.random(),.75*.62**j) for j in range(6)]
+    save(f'rattle{k}',fade(mix(.9,(I('impactPlate_medium',k,.62),.02,.7),*hits,(band(O(f'chain-{k}',.85),400),.05,.22)),.001,.35))
+# reverse gear: straight-cut teeth sing at the mesh frequency (600 Hz here, the game follows the speed), uneven once per turn of either gear
+S=4.; t=np.arange(int(S*R))/R; w=2*np.pi*t; jit=band(np.tile(noise(S),3),.2,14)[int(S*R):2*int(S*R)]; jit*=.25/np.std(jit); jit*=np.minimum(1,np.minimum(t,S-t)/.05)  # still at the seam
+whirr=(1+.30*np.sin(w*30)+.16*np.sin(w*42.5+1))*sum(a*np.sin(w*600*f+.55*f*np.sin(w*30)+.3*f*np.sin(w*42.5)+f*jit+p) for f,a,p in [(.5,.22,0),(1,1.,.4),(2,.55,1.1),(3,.30,2.),(4,.15,.7),(5,.08,2.6)])
+loop('reverse',whirr+.35*grains(S,[band(noise(1.),500,3500)],500,(.02,.05),(.8,1.2)),.24)

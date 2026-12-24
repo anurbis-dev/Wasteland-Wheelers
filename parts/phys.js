@@ -26,6 +26,7 @@ function step(h){ physT+=h;
   const vf=car.v.dot(fw), sp=car.v.length(), boost=input.nitro&&car.nitro>0&&input.gas>.1;
   car.thr=damp(car.thr,input.gas,9,h);
   const wantRev=eng.run&&input.brake>.1&&vf<1.5&&input.gas<.1; // with the engine off the pedal only brakes
+  car.rev=wantRev?input.brake:0;
   let drive=car.thr*Math.min(spec.F,(boost?1.8:1)*spec.P/Math.max(4,Math.abs(vf)))*(boost?1.35:1); if(wantRev) drive=-input.brake*6000*kM*clamp(1+vf/9,0,1);
   const brake=wantRev?0:Math.max(input.brake*3000,input.gas<.05&&sp<1.5?900:0)*kM*4/NW; car.brk=brake;
   const maxA=lerp(.60,.15,clamp((sp-4)/30,0,1)); car.steer=damp(car.steer,input.steer*maxA,8,h);
