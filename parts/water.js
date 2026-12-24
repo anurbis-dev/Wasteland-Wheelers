@@ -27,9 +27,9 @@ function waveSim(){ if(wv.ge>.02) foamFlow(); const{h,v,f,m}=wv; let e=0;
   wv.e=e; }
 /* White contact outlines. Where the body and the wheels stand in the water, their outline comes off at uneven moments as a thin white line. From then on it
    belongs to the water: the car drives on, the line stays, spreads and breaks up (outlines() in the water shader). */
-const RLIFE=3.2, hullR={rt:0}; let ripN=0;
+const hullR={rt:0}; let ripN=0;
 function ripStep(dt){ const T=U.uT.value,A=U.uRp.value,B=U.uRq.value,r=Math.random,sp=Math.hypot(car.v.x,car.v.z),wl=waterLevel(car.p.z);
-  const off=(o,x,z,c,r0,k)=>{ if((o.rt=(o.rt??0)-dt)>0) return; o.rt=(.25+2.3*r()**1.7)/(1+Math.min(1.5,sp*.25)); // uneven pauses, shorter on the move
+  const off=(o,x,z,c,r0,k)=>{ if((o.rt=(o.rt??0)-dt)>0) return; o.rt=(.25+2.3*r()**1.7)/(1+Math.min(1,sp*.2)); // uneven pauses, shorter on the move
     const i=ripN++%RPN; A[i].set(x-fw.x*c,z-fw.z*c,x+fw.x*c,z+fw.z*c); B[i].set(T,(.45+1.1*r())*k,r0,.55+.45*r()); };
   if(wl>-1e8&&car.p.y-spec.com+spec.dirt[0]<wl&&wl>groundAt(car.p.x,car.p.z)) off(hullR,car.p.x,car.p.z,spec.half[1]*.96-spec.half[0]*.9,spec.half[0]*.95,1);
   for(const w of car.wheels){ const h=w.wet-w.r,c=w.r*w.r-h*h; if(w.wet<.03||c<=0) continue; off(w,car.p.x+lf.x*w.x+fw.x*w.z,car.p.z+lf.z*w.x+fw.z*w.z,Math.max(.02,Math.sqrt(c)-.12),w.r*.34+.03,.8); }

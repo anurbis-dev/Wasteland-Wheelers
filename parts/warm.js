@@ -20,7 +20,7 @@ async function warmUp(){
   for(let i=0;i<L.length;){ const P=[]; let bytes=0,fresh=false;
     while(i<L.length&&bytes<1e6&&!fresh){ const o=L[i++]; P.push(o); bytes+=size(o); for(const m of[o.material].flat()) if(!seen.has(m)){ seen.add(m); fresh=true } }
     warmDraw(P,h); await gpuIdle(); }
-  cabWarm(); await gpuIdle(); mirrorStep(); R.render(scene,cam); await gpuIdle(); }
+  cabWarm(); await gpuIdle(); mirrorStep(); seeStep(); R.render(scene,cam); await gpuIdle(); }
 function warmDraw(P,h){ const S=new Set(P),K=[],was=h.visible; scene.traverse(o=>{ if(drawable(o)){ K.push([o,o.layers.mask,o.frustumCulled]); if(S.has(o)) o.frustumCulled=false; else o.layers.mask=0 } }); h.visible=true;
   R.setViewport(0,0,8,8);R.setScissor(0,0,8,8);R.setScissorTest(true);
   try{ R.render(scene,cam) } finally{ R.setScissorTest(false);size0(); h.visible=was; for(const[o,m,f]of K){ o.layers.mask=m;o.frustumCulled=f } } }
