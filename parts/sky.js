@@ -107,29 +107,31 @@ float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,
 float sunVis(vec2 e){return smoothstep(e.x-.035,e.x+.035,uTh)*(1.-smoothstep(e.y-.035,e.y+.035,uTh));}
 vec3 headLamp(vec3 P,vec3 n){vec3 L=uHp-P;float d=length(L);L/=d;float c=dot(-L,uHd);return vec3(1.,.93,.78)*uHi*(smoothstep(.84,.985,c)+.16*smoothstep(.4,.9,c))/(1.+d*d*.0045)*(max(dot(n,L),0.)*.65+.35);}
 vec3 tailLamp(vec3 P,vec3 n){vec3 L=uTp-P;float d=length(L);L/=d;return vec3(1.,.035,.012)*uTk*smoothstep(-.3,.55,dot(L,uHd))/(1.+d*d*.13)*(max(dot(n,L),0.)*.7+.3);}\n`;
-function terrainMat(o){ const{bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
+// far: a light version for distant ground and cliffs, lit by the sun and the sky only; vend: vertex code that knows the world position
+function terrainMat(o){ const{far=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
   const m=new THREE.MeshLambertMaterial({flatShading:flat,...extra});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader=vpars+'attribute vec4 aux;attribute float occ;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+giVert+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertex).replace('#include <project_vertex>',
-     `#include <project_vertex>\nvA=aux;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;giAt(vWP);vOc=${occ};`);
+     `#include <project_vertex>\nvA=aux;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;giAt(vWP);vOc=${occ};${vend}`);
     s.fragmentShader='uniform sampler2D uN;uniform vec3 uSC;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+litPars+tintFn+giFrag+pars+s.fragmentShader
      .replace('#include <color_fragment>','#include <color_fragment>\nfloat fst=clamp(vA.w-1.,0.,1.);\n'+color)
      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+normal+(bk?`\ngBK=${bk};`:''))
      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
       reflectedLight.directDiffuse*=sunVis(vA.xy)*max(0.,1.-.22*vOc*uGK.y); if(!receiveShadow)reflectedLight.directDiffuse*=gBK;
-      reflectedLight.indirectDiffuse*=mix(.22,.72,vG1.a)*(1.+.9*fst); reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce(normal); reflectedLight.indirectDiffuse*=max(.04,1.-.80*vOc*uGK.y)*(1.-.88*carAO(vWP));
+      reflectedLight.indirectDiffuse*=mix(.22,.72,vG1.a)*(1.+.9*fst); reflectedLight.indirectDiffuse+=diffuseColor.rgb*bounce(normal); reflectedLight.indirectDiffuse*=max(.04,1.-.80*vOc*uGK.y)*${far?'1.':'(1.-.88*carAO(vWP))'};
       if(fst>0.){ // sunlight broken up by the forest canopy
         vec2 dq=vWP.xz-uSd.xz/max(abs(uSd.y),.3)*sign(uSd.y+1e-4)*vWP.y; float dl=texture2D(uN,dq*.042+uT*.0009).r*.55+texture2D(uN,dq*.15-uT*.0016).r*.45;
         reflectedLight.directDiffuse*=mix(1.,.16+1.5*smoothstep(.49,.60,dl),fst); }
       if(uHi>.01)reflectedLight.directDiffuse+=diffuseColor.rgb*headLamp(-vViewPosition,normal);
-      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);
-${light}`); };
-  m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk; return m;
+${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}`); };
+  m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far; return m;
 }
 /* big soft blotches of hue over sand and rock, tens of metres wide */
 const tintFn=`vec3 macroT(vec2 p){vec2 a=texture2D(uN,p*.0042).rg*.6+texture2D(uN,p*.0105+.37).gr*.4;float u=smoothstep(.34,.66,a.x),v=smoothstep(.36,.64,a.y);
   return mix(mix(vec3(1.20,1.04,.78),vec3(.84,.76,.84),u),mix(vec3(.98,1.10,1.16),vec3(1.16,.84,.70),u),v);}\n`;
-const sandCol=`float nA=texture2D(uN,P*.011).r,nB=texture2D(uN,P*.09).r,nC=texture2D(uN,P*.8).b;
+/* Fine grain fades to its average with distance; past that point the light versions of the materials take over without a visible step */
+const NAV=[0,1,2].map(k=>{let s=0;const d=NT.image.data;for(let i=k;i<d.length;i+=4)s+=d[i];return(s/(d.length/4)/255).toFixed(4)}), FARS=60, FARW=84;
+const sandCol=`float nA=texture2D(uN,P*.011).r,nB=texture2D(uN,P*.09).r,nC=mix(texture2D(uN,P*.8).b,${NAV[2]},smoothstep(30.,${FARS}.,length(vViewPosition)));
   vec3 sc=mix(vec3(.56,.165,.075),vec3(.74,.285,.135),smoothstep(.3,.7,nA));
   sc=mix(sc,vec3(.42,.13,.06),smoothstep(.52,.72,nB)*.45);
   float grav=smoothstep(.12,.7,vA.z+nB*.5-.25); sc=mix(sc,vec3(.38,.125,.06)*(.7+nC*.8),grav);
@@ -155,7 +157,7 @@ const rockCol=`
   vec3 rc=mix(vec3(.33,.085,.045),vec3(.66,.235,.115),smoothstep(.33,.6,bnd));
   rc=mix(rc,vec3(.80,.44,.27),smoothstep(.60,.70,bnd)*.8); rc*=.72+.56*thin; rc*=mix(vec3(1.),macroT(vWP.xz+vWP.y*.6),.85);
   float grain=texture2D(uN,vec2(vWP.x+vWP.z*.7,hy+vWP.z*.4)*.25).r, st=texture2D(uN,vec2((vWP.x+vWP.z)*.045,hy*.007)).r;
-  rc*=.70+.6*grain; rc=mix(rc,rc*vec3(.42,.36,.38),smoothstep(.55,.75,st)*vA.z*.8);
+  grain=mix(grain,${NAV[0]},smoothstep(38.,${FARW}.,length(vViewPosition))); rc*=.70+.6*grain; rc=mix(rc,rc*vec3(.42,.36,.38),smoothstep(.55,.75,st)*vA.z*.8);
   rc=mix(rc,vec3(.10,.115,.04)*(.6+grain),clamp(vA.w,0.,1.)*smoothstep(.46,.68,st)*.72);
   if(fst>0.){ rc*=mix(vec3(1.),vec3(.62,.66,.62),fst); float mv=texture2D(uN,vec2((vWP.x+vWP.z)*.05,hy*.035)).r*.62+grain*.38; // wet rock under moss
     rc=mix(rc,mix(vec3(.022,.052,.010),vec3(.10,.165,.03),grain)*1.05,smoothstep(.36,.50,mv)*fst*.94); }
@@ -164,6 +166,13 @@ const rockCol=`
     vec2 vp=vec2(vWP.z*.021+hy*.012,hy*.035+vWP.x*.02); float vn=abs(texture2D(uN,vp).r-.5);
     totalEmissiveRadiance+=tun*vec3(.10,.95,.80)*(smoothstep(.014,.0,vn)*1.1+smoothstep(.09,.0,vn)*.10)*smoothstep(.42,.62,texture2D(uN,vp*.6+.4).g); }`;
 const rockDef={bk:'mix(1.,bakedSh(vWP,vOc),.45)',flat:true,occ:'occ+.60*(1.-smoothstep(-.35,.45,position.y))',color:rockCol}, wallDef={flat:true,color:rockCol+' ',extra:{side:THREE.DoubleSide}}, rockMat=terrainMat(rockDef), wallMat=terrainMat(wallDef);
+// light versions: wide blotches come from the vertices, no ripples, craters, car shadow or grain
+const sub=(s,L)=>{for(const[a,b]of L){if(!s.includes(a)) throw Error('far material: '+a);s=s.replace(a,b)}return s}, vLod=s=>s.replace(/texture2D\(uN,([^;]*?)\)\.(rg|gr|r)/g,'textureLod(uN,$1,0.).$2');
+const sandFar=terrainMat({far:true,bk:'bakedSh(vWP,vOc)',vpars:'uniform sampler2D uN;varying vec4 vMc;\n'+vLod(tintFn),vend:'vMc=vec4(macroT(vWP.xz),textureLod(uN,vWP.xz*.011,0.).r);',pars:'varying vec4 vMc;\n',
+  color:'\nvec2 P=vWP.xz;'+sub(sandCol,[['texture2D(uN,P*.011).r','vMc.w'],[/mix\(texture2D\(uN,P\*\.8\)[^;]*;/.exec(sandCol)[0],NAV[2]+';'],['macroT(P)','vMc.rgb'],[/  vec3 cg=vec3\(0\.\);[^\n]*\n/.exec(sandCol)[0],'']])});
+const rockFarCol=sub(rockCol,[['vec2 wn=texture2D(uN,vec2(vWP.x+vWP.z,vWP.x-vWP.z)*.006).rg;','vec2 wn=vWn;'],['macroT(vWP.xz+vWP.y*.6)','vMc'],['texture2D(uN,vec2(vWP.x+vWP.z*.7,hy+vWP.z*.4)*.25).r',NAV[0]],[/grain=mix\([^;]*;/.exec(rockCol)[0],'']]),
+  rockFarV={far:true,vpars:'uniform sampler2D uN;varying vec3 vMc;varying vec2 vWn;\n'+vLod(tintFn),pars:'varying vec3 vMc;varying vec2 vWn;\n',vend:'vMc=macroT(vWP.xz+vWP.y*.6);vWn=textureLod(uN,vec2(vWP.x+vWP.z,vWP.x-vWP.z)*.006,0.).rg;',color:rockFarCol},
+  rockFar=terrainMat({...rockDef,...rockFarV}), wallFar=terrainMat({...wallDef,...rockFarV}), sandMid=terrainMat({bk:'bakedSh(vWP,vOc)',color:'\nvec2 P=vWP.xz;const float FLAT=1.;'+sandCol,normal:sandNor}); // sandMid: the same sand, for strips the car shadow map does not reach
 const lodFade=`
   { float zf=aux.z; ANC if(zf!=0.){ vec2 ic=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xz; float D=distance(ic,cameraPosition.xz);
     if(zf>400.) transformed*=1.-smoothstep((zf-500.)*.70,zf-500.,D);
