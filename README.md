@@ -6,6 +6,8 @@
 
 Поиграть: https://claude.ai/artifact/GCXuHQ9xTisGrcXg5Vzehd
 
+Та же игра на GitHub Pages: https://anurbis-dev.github.io/Wasteland-Wheelers/ — обновляется сама после каждого изменения `main` (`.github/workflows/pages.yml`).
+
 ## Запуск
 
 ```sh
