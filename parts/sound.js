@@ -7,18 +7,18 @@ function setSound(on){
   if(on&&!au){ const A=new(window.AudioContext||window.webkitAudioContext)(),g=(v,to)=>{const n=A.createGain();n.gain.value=v;n.connect(to);return n},flt=(type,f,Q,to)=>{const n=A.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=Q;n.connect(to);return n};
     const comp=A.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;const lim=A.createDynamicsCompressor();lim.threshold.value=-5;lim.knee.value=4;lim.ratio.value=14;lim.attack.value=.002;lim.release.value=.12;lim.connect(A.destination);
     const master=g(0,lim),sfx=g(0,master),amb=g(0,master),mus=g(0,master);comp.connect(sfx);
-    const out=g(.72,comp), body=flt('peaking',190,1.1,out);body.gain.value=5; const bark=flt('peaking',1150,.9,body);bark.gain.value=3; const lp=flt('lowpass',900,.7,bark), sh=A.createWaveShaper(),cv=new Float32Array(513);for(let i=0;i<513;i++)cv[i]=Math.tanh((i/256-1)*2.1);sh.curve=cv;sh.connect(lp);
+    const out=g(.72,comp), body=flt('peaking',190,1.1,out);body.gain.value=5; const bark=flt('peaking',1150,.9,body);bark.gain.value=3; const lp=flt('lowpass',900,.7,bark), cv=new Float32Array(513);for(let i=0;i<513;i++)cv[i]=Math.tanh((i/256-1)*2.1);
     // slap echo used inside tunnels
     const dl=A.createDelay(.5);dl.delayTime.value=.085;const fb=g(.48,dl),wet=g(0,out),df=flt('lowpass',2400,.5,dl);dl.connect(fb);dl.connect(wet);bark.connect(df);
-    au={A,out,master,sfx,amb,mus,lp,sh,wet,df,on:false,L:{},B:{},M:null}; volumes();
-    Promise.all(MUSIC.map(n=>get(n).then(b=>b&&A.decodeAudioData(b)))).then(bs=>{ if(!bs[0]||!bs[1]) return; const t=A.currentTime+.1; au.M=bs.map(b=>{const s=A.createBufferSource(),q=g(0,mus);s.buffer=b;s.loop=true;s.loopStart=.15;s.loopEnd=.15+MLEN;s.connect(q);s.start(t,.15);return q}); }).catch(()=>{});
-    for(const n in LOOPS) raw[n].then(b=>b&&A.decodeAudioData(b)).then(b=>{ if(!b) return; const s=A.createBufferSource();s.buffer=b;s.loop=true;s.loopStart=.15;s.loopEnd=.15+LOOPS[n]; const f=n.startsWith('engine')?null:flt('lowpass',6000,.5,AMB.has(n)?amb:out), G=g(0,f||sh); s.connect(G); s.start(0,.15+Math.random()*2); au.L[n]={s,g:G,f}; }).catch(()=>{});
-    for(const n of SHOTS) raw[n].then(b=>b&&A.decodeAudioData(b)).then(b=>{if(b)au.B[n]=b}).catch(()=>{}); }
+    au={A,out,master,sfx,amb,mus,lp,wet,df,on:false,H:{},L:{},B:{},M:null,t0:A.currentTime}; volumes();
+    // every loop: recording -> its live gain (g) -> filter -> its level in the mixer (m)
+    for(const n of[...MUSIC,...Object.keys(LOOPS)]){ const eng=n.startsWith('engine'),mu=MUSIC.includes(n),m=g(vol(n),eng?lp:mu?mus:AMB.has(n)?amb:out); let f=null,to=m; if(eng){const w=A.createWaveShaper();w.curve=cv;w.connect(m);to=w} else if(!mu) to=f=flt('lowpass',6000,.5,m); au.H[n]={g:g(0,to),f,m,s:null}; spin(n); }
+    for(const n of SHOTS) loadShot(n); }
   if(!au) return; au.on=on; if(on) au.A.resume(); au.master.gain.setTargetAtTime(on?1:0,au.A.currentTime,.08); soundIcon(); }
 function volumes(){ if(!au) return; const t=au.A.currentTime; au.sfx.gain.setTargetAtTime(OPT.sfx**2*1.25,t,.05);au.amb.gain.setTargetAtTime(OPT.amb**2*1.7,t,.05);au.mus.gain.setTargetAtTime(OPT.mus**2*2.3,t,.05); }
 const held={}, hush=n=>{const h=held[n];if(h&&au){h.gain.setTargetAtTime(0,au.A.currentTime,.03);held[n]=null}}; // a one-shot started with a key can be cut short
-function play(n,vol=1,rate=1,pan=0,cool=.05,key=''){ if(!au?.on||!au.B[n]) return; const t=au.A.currentTime; if(t<(coolS[n]||0)) return; coolS[n]=t+cool;
-  const s=au.A.createBufferSource(),g=au.A.createGain();s.buffer=au.B[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g); if(au.A.createStereoPanner){const p=au.A.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);p.connect(au.out)}else g.connect(au.out); g.connect(au.df); if(key) held[key]=g; s.start(); }
+function play(n,vol_=1,rate=1,pan=0,cool=.05,key=''){ if(!au?.on||!au.B[n]) return; const t=au.A.currentTime; if(t<(coolS[n]||0)) return; coolS[n]=t+cool;
+  const s=au.A.createBufferSource(),g=au.A.createGain();s.buffer=au.B[n];s.playbackRate.value=rate;g.gain.value=vol_*vol(n);s.connect(g); if(au.A.createStereoPanner){const p=au.A.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);p.connect(au.out)}else g.connect(au.out); g.connect(au.df); if(key) held[key]=g; s.start(); }
 /* Impacts. k is the strength 0..1 from the speed of the blow: harder is louder and lower, and every blow gets a slightly different pitch.
    One of several recordings is taken, never the same twice in a row. The last blows are kept in snd for the tests. */
 const snd={n:0,log:[],last:'',vol:0,rate:0,scrub:0,brush:0,wade:0,slide:0,slideMix:[0,0,0,0],roll:0,rollMix:[0,0,0,0]}, setT={}, setN={};
