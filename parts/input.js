@@ -41,7 +41,7 @@ for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','han
 /* the interface melts away when nobody touches anything for a while; any touch, key or mouse move brings it back.
    While it is away the small buttons do not catch the finger, the wheel and pedals still work */
 let idleT=0; const fingers=new Set(), wake=()=>{idleT=0;$('ui').classList.remove('idle')};
-for(const t of['pointerdown','pointermove','keydown','wheel','touchstart','focusin']) addEventListener(t,e=>{ if(t=='pointerdown') fingers.add(e.pointerId); if(t=='pointermove'&&e.pointerType=='mouse'&&Math.abs(e.movementX)+Math.abs(e.movementY)<2) return; wake() },{capture:true,passive:true});
+for(const t of['pointerdown','pointermove','keydown','wheel','touchstart','focusin']) addEventListener(t,e=>{ if(t=='pointerdown'){ fingers.add(e.pointerId); if(e.pointerType=='touch') $('ui').classList.add('touch') } if(t=='pointermove'&&e.pointerType=='mouse'&&Math.abs(e.movementX)+Math.abs(e.movementY)<2) return; wake() },{capture:true,passive:true});
 for(const t of['pointerup','pointercancel']) addEventListener(t,e=>{fingers.delete(e.pointerId);idleT=0},true); addEventListener('blur',()=>fingers.clear());
 function idleStep(dt){ let held=fingers.size>0||demo||$('menu').classList.contains('on'); for(const k in keys) if(keys[k]) held=true; if(held){ if(idleT) wake(); idleT=0; return } if((idleT+=dt)>4) $('ui').classList.add('idle'); }
 let stuck=0,dgO=0,dgT=0;

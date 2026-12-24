@@ -39,8 +39,9 @@ svg.i .f{fill:currentColor;stroke:none}
 #pedals svg{width:40px;height:40px;position:relative}
 #gas{width:82px;height:112px}#brake{width:74px;height:80px}
 #pedals #nitro{position:absolute;right:0;bottom:126px;width:82px;height:62px}
-#pedals #hand{display:none;position:absolute;right:94px;bottom:92px;width:74px;height:62px}#pedals #hand svg{width:34px;height:34px}
-@media (any-pointer:coarse){#pedals #hand{display:grid}}
+#pedals #hand{position:absolute;right:94px;bottom:92px;width:74px;height:62px}#pedals #hand svg{width:34px;height:34px}
+/* a computer is driven from the keyboard: no wheel and pedals on the screen until it is touched */
+@media not all and (pointer:coarse){#ui:not(.touch)>:is(#stick,#pedals){display:none}}
 #gauge,#stats,#top,#stick,#pedals,#zone,#trick{transition:opacity .2s}#zone{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .2s}
 #ui.cab #gauge{display:none}#ui.cab #stats{top:12px}
 #ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
