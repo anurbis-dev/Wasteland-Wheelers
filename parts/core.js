@@ -13,7 +13,7 @@ const n2=(x,y)=>{const i=Math.floor(x),j=Math.floor(y);let u=x-i,v=y-j;u=u*u*(3-
 const rng=s=>()=>{s=s+0x6D2B79F5|0;let t=Math.imul(s^s>>>15,1|s);t=t+Math.imul(t^t>>>7,61|t)^t;return((t^t>>>14)>>>0)/4294967296};
 /* player settings, kept between visits when storage is available */
 const TRICKS=false; // trick announcements are switched off for now; true brings back the plates, the points and the switch in the settings
-const OPT={mus:.6,sfx:.8,amb:.7,day:.35,fs:matchMedia('(pointer:coarse)').matches,tricks:true,zone:true,gauge:true,car:0,chase:{o:0,p:0,d:1},cab:{o:0,p:0,f:0,h:0}};
+const OPT={mus:.6,sfx:.8,amb:.7,day:.35,fs:matchMedia('(pointer:coarse)').matches,tricks:true,zone:true,gauge:true,lens:!matchMedia('(prefers-reduced-motion:reduce)').matches,car:0,chase:{o:0,p:0,d:1},cab:{o:0,p:0,f:0,h:0}};
 try{Object.assign(OPT,JSON.parse(localStorage.getItem('buggy.settings')||'{}'))}catch{}
 // time of day: 0 stands still, .5 is the original pace, squared so the slow end is easy to set
 let dayRate=0; const dayPace=()=>{dayRate=(OPT.day*2)**2}; dayPace();
