@@ -5,7 +5,7 @@ const STATN=['Скорость','Манёвр','Масса'], bars=i=>SPECS[i].s
 function canFull(){const e=document.documentElement;return !!(document.fullscreenEnabled??document.webkitFullscreenEnabled)&&!!(e.requestFullscreen||e.webkitRequestFullscreen)}
 function fullscreen(){ if(!OPT.fs||!canFull()||document.fullscreenElement||document.webkitFullscreenElement) return; const e=document.documentElement; try{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});p?.catch?.(()=>{})}catch{} }
 function pickCar(i){ setCar(i); OPT.car=carId; saveOpt(); showCar(); if(demo){camMode=3;shot=1;shotT=9} else {car.v.multiplyScalar(.5);tick(1/60);snap=true} cabWarm(); }
-function showCar(){ $('cName').textContent=SPECS[carId].name;$('cStat').innerHTML=bars(carId); document.querySelectorAll('.carB').forEach((b,i)=>b.setAttribute('aria-pressed',i==carId)); }
+function showCar(){ $('cName').textContent=SPECS[carId].name;document.querySelectorAll('.carB').forEach((b,i)=>b.setAttribute('aria-pressed',i==carId)); }
 function applyOpt(){ const c=$('ui').classList;c.toggle('noTrick',!OPT.tricks);c.toggle('noZone',!OPT.zone);c.toggle('noGauge',!OPT.gauge); if(!OPT.zone)$('zone').classList.remove('on'); if(!OPT.tricks)$('trick').classList.remove('on'); volumes(); }
 function menu(on){ $('menu').classList.toggle('on',on); $('menu').inert=!on; if(!on&&gfxOpen) tab('car'); $('bMenu').setAttribute('aria-expanded',on); paused=on&&!demo; for(const k in keys)keys[k]=0; touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0;
   if(paused&&au) for(const n in au.L) if(!AMB.has(n)) au.L[n].g.gain.setTargetAtTime(0,au.A.currentTime,.08); if(on) $('t-car').focus({preventScroll:true}); else {$('bMenu').blur();$('mClose').blur()} }

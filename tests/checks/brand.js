@@ -3,8 +3,8 @@ const { check, main } = require('../harness');
 main(async () => { for (const [width, height] of [[390, 844], [1280, 600]]) await check({ width, height }, async ({ p, expect, log }) => {
   await p.waitForSelector('#intro .lk', { timeout: 20000 }); // visible: the loader has started the intro by itself
   const t = await p.evaluate(() => { const l = document.getElementById('load'); l?.remove(); BRAND.intro(); document.getAnimations().forEach(a => { if (a.effect.getComputedTiming().iterations == 1) a.finish(); });
-    const r = document.querySelector('.lk').getBoundingClientRect(), go = document.getElementById('go').getBoundingClientRect(), pick = document.getElementById('pick').getBoundingClientRect();
-    return { title: document.title, layers: document.querySelectorAll('.lk .ly').length, empty: [...document.querySelectorAll('.lk .ly svg')].filter(s => !s.innerHTML).length, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0, clear: r.bottom - r.height * .06 <= Math.min(go.top, pick.top), go: go.bottom <= innerHeight }; });
+    const r = document.querySelector('.lk').getBoundingClientRect(), go = document.getElementById('go').getBoundingClientRect(), pick = document.getElementById('cPrev').getBoundingClientRect(), next = document.getElementById('cNext').getBoundingClientRect();
+    return { title: document.title, layers: document.querySelectorAll('.lk .ly').length, empty: [...document.querySelectorAll('.lk .ly svg')].filter(s => !s.innerHTML).length, inside: r.left >= 0 && r.right <= innerWidth && r.top >= 0, clear: r.bottom - r.height * .06 <= Math.min(go.top, pick.top), go: go.bottom <= innerHeight && pick.right <= go.left && next.left >= go.right }; });
   log(JSON.stringify(t)); expect(t.title === 'Wasteland Wheelers', 'wrong title'); expect(t.layers === 26, 'the logo is incomplete'); expect(!t.empty, 'empty logo layer'); expect(t.inside, 'the logo is cut'); expect(t.clear && t.go, 'the logo overlaps the buttons');
   for (const car of [false, true]) {
     // stop at the moment of the swap and look for holes: a bright page behind must not show

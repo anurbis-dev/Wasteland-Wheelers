@@ -1,7 +1,9 @@
 // Handbrake button, camera cycle, interface that hides when idle, seat setting in the cockpit
 const { check, main } = require('../harness');
 main(() => check({ width: 390, height: 760 }, async ({ p, expect, log }) => {
-  await p.evaluate(() => document.getElementById('go').click()); await p.waitForFunction(() => !BRAND.busy && !document.getElementById('ui').classList.contains('demo')); await p.addStyleTag({ content: '#pedals #hand{display:grid!important}' });
+  await p.evaluate(() => document.getElementById('go').click()); await p.waitForFunction(() => !BRAND.busy && !document.getElementById('ui').classList.contains('demo'));
+  const start = await p.evaluate(() => { const B = buggy, d = (n, z) => { const x = B.car.p.x, y = B.car.p.z; for (let i = 0; i < n; i++) B.tick(1 / 60); return +Math.hypot(B.car.p.x - x, B.car.p.z - y).toFixed(2); }; const stands = d(300); B.keys.u = 1; const goes = d(120); B.keys.u = 0; B.takeOver(); return { stands, goes }; });
+  log('start', JSON.stringify(start)); expect(start.stands < .3, 'the car rolls away before the player starts'); expect(start.goes > 5, 'the car does not start'); await p.addStyleTag({ content: '#pedals #hand{display:grid!important}' });
   const hand = () => p.evaluate(() => { buggy.tick(1 / 60); return buggy.input.hand; }), at = await p.evaluate(() => { const r = document.getElementById('hand').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.mouse.move(...at); await p.mouse.down(); const on = await hand(); await p.mouse.up(); const off = await hand();
   log('handbrake', on, off); expect(on && !off, 'the handbrake button does not press and release');
