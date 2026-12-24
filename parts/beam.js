@@ -1,9 +1,9 @@
 /* ================= headlight beams =================
-   The cone is as wide as the light headLamp() throws on the ground. Each beam is a short march through a soft cone, cut off at the ground plane under the car, so it has no hard edges.
+   One beam per lamp block, left and right, as wide at its start as the block (BR0); headLamp() lights the ground with the same pair. HBK: how far behind the lens the light on the ground converges, so it is already wide at the bumper. Each beam is a short march through a soft cone, cut off at the ground plane under the car, so it has no hard edges.
    Motes of dust hang in the world and drift on their own; only those that pass through a beam light up. */
-const BMLEN=13, BR0=.10, BR1=8.2, MOX=17, MOY=4.6;
+const BMLEN=13, BR0=.22, BR1=4.6, HBK=1.1, BTOE=.15, MOX=17, MOY=4.6;
 const beamFn=`
-  float beamD(vec3 p){ float t=p.z/${BMLEN.toFixed(1)}; if(t<0.||t>1.)return 0.; float r=length(p.xy)/mix(${BR0.toFixed(2)},${BR1.toFixed(2)},t); return smoothstep(1.,.28,r)*smoothstep(-.02,.12,t)*(1.-t)*(1.-t)*1.9/(.6+t); }`;
+  float beamD(vec3 p){ float t=p.z/${BMLEN.toFixed(1)}; if(t<0.||t>1.)return 0.; float r=length(p.xy)/mix(${BR0.toFixed(2)},${BR1.toFixed(2)},t); return smoothstep(1.,.28,r)*smoothstep(-.01,.03,t)*(1.-t)*(1.-t)*1.9/(.6+t); }`;
 const beamU={uBI:{value:0},uBP:{value:[V(),V()]},uBM:{value:new THREE.Matrix3()},uBG:{value:0},uMC:{value:V()},uMO:{value:V()},uT:U.uT,uN:U.uN,uH:{value:400}};
 const beamG=(()=>{const g=new THREE.CylinderGeometry(BR1,BR0,BMLEN,20,1,false);g.rotateX(Math.PI/2);g.translate(0,0,BMLEN/2);return g})();
 // seen from outside the march starts on the near wall of the cone, from inside it starts at the lens
@@ -29,7 +29,7 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
   g.setAttribute('position',BA(a,3));g.setAttribute('sd',BA(b,4));
   const m=new THREE.Points(g,new THREE.ShaderMaterial({transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,uniforms:beamU,
     vertexShader:`attribute vec4 sd;uniform vec3 uMC,uMO,uBP[2];uniform mat3 uBM;uniform float uT,uBI,uH,uBG;varying float vB;${beamFn}
-    float inB(vec3 p,vec3 o,float s){vec3 q=p-o;return q.y<uBG?0.:beamD(vec3(q.x-s*.035*q.z,q.y+.09*q.z,q.z));}
+    float inB(vec3 p,vec3 o,float s){vec3 q=p-o;return q.y<uBG?0.:beamD(vec3(q.x-s*${BTOE.toFixed(3)}*q.z,q.y+.09*q.z,q.z));}
     void main(){ vec3 L=vec3(${MOX.toFixed(1)},${MOY.toFixed(1)},${MOX.toFixed(1)}),w=6.2832*(sd.xyz*.10+.03);
       vec3 dr=vec3(sin(uT*w.x+sd.y*40.)+.6*sin(uT*w.y*1.7+sd.z*50.),.7*sin(uT*w.z+sd.x*60.)+.4*sin(uT*w.x*2.1+sd.w*30.),cos(uT*w.y+sd.w*40.)+.6*cos(uT*w.z*1.9+sd.x*50.))*(.16+.30*sd.w);
       vec3 e=fract(position+dr/L-uMC)-.5,rel=e*L,p=(rel+uMO)*uBM; // to the car's own axes
@@ -42,6 +42,6 @@ const moteN=mobile?800:1400, motes=(()=>{ const g=new THREE.BufferGeometry(),a=n
     }`})); m.renderOrder=6.45;m.frustumCulled=false;scene.add(m);return m})();
 const _bm=new THREE.Matrix4(), frac=v=>v-Math.floor(v);
 function beamStep(on){ const h=spec.heads[0]; loc(_a,0,h[1]-COMY,h[2]); // the beam in the air ends at the water, and there is none from a lamp under it
-  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-.035:.035,0);beamU.uBP.value[i].copy(m.position)});
+  const wl=waterLevel(_a.z),wet=wl>-1e8&&wl>groundAt(_a.x,_a.z)?wl-_a.y:-9,k=GV.beam*GV.head*(1-sstep(-.12,.08,wet)); beamU.uBI.value=damp(beamU.uBI.value,k*lerp(.42,1,on)*lampK,5,1/60); const vis_=beamU.uBI.value>.01; motes.visible=vis_; beams.forEach((m,i)=>{m.visible=vis_;m.position.set(i?-h[0]:h[0],h[1]-COMY,h[2]);m.rotation.set(.09,i?-BTOE:BTOE,0);beamU.uBP.value[i].copy(m.position)});
   beamU.uBG.value=Math.max(-h[1],Math.min(wet,0))+.02; carG.updateMatrixWorld(); for(const m of beams){ m.worldToLocal(_a.copy(cam.position)); m.material=beamMs[_a.z>0&&_a.z<BMLEN&&Math.hypot(_a.x,_a.y)<lerp(BR0,BR1,_a.z/BMLEN)?1:0]; } _bm.extractRotation(carG.matrixWorld); beamU.uBM.value.setFromMatrix4(_bm);
   const c=motes.position.copy(car.p).addScaledVector(fw,8.2); c.y+=.3; beamU.uMC.value.set(frac(c.x/MOX),frac(c.y/MOY),frac(c.z/MOX)); beamU.uMO.value.copy(c).sub(car.p); }
