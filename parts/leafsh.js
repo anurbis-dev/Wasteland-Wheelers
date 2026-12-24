@@ -29,6 +29,6 @@ function leafShadows(dt){ cam.getWorldDirection(psA); const l=Math.hypot(psA.x,p
   const away=ps.c.distanceTo(psW),jump=away>40||ps.sun.dot(sunV)<.98; let n=0; for(const[c,q]of chunks) if(Math.abs((c+.5)*CH-psW.z)<60) n+=c+1;
   if(jump||!ps.list&&ps.fade>=1&&(away>4||ps.sun.dot(sunV)<.99996||n!==ps.n)){ ps.n=n; psBegin() }
   if(ps.list){ const z=ps.list.length; do{ if(!ps.k){ const L=ps.list[ps.i]; if(Array.isArray(L)) ps.L=L; else{ const m=psFill(L); ps.L=m?[m]:[] } if(!ps.L.length&&!ps.i) ps.L=[psE] } // one plant kind at one moment per frame
-    psDraw(ps.L,ps.k); if(++ps.k>3||!ps.L.length){ ps.k=0;ps.i++ } }while(ps.i<z&&(jump||away>14)); if(ps.i>=z){ ps.list=null; ps.cur=1-ps.cur; ps.fade=jump?1:0 } }
+    psDraw(ps.L,ps.k); if(++ps.k>3||!ps.L.length){ ps.k=0;ps.i++ } }while(ps.i<z&&(jump||away>14)&&!ps.slow); if(ps.i>=z){ ps.list=null; ps.cur=1-ps.cur; ps.fade=jump?1:0 } }
   U.uPt.value=1.5+1.499*Math.sin(U.uT.value*1.15); U.uPk.value=ps.cur?ps.fade:1-ps.fade; sunL.updateMatrixWorld();sunL.target.updateMatrixWorld();sunL.shadow.updateMatrices(sunL); psI.copy(sunL.shadow.matrix).invert(); U.uPm0.value.multiplyMatrices(psM[0],psI);U.uPm1.value.multiplyMatrices(psM[1],psI); }
 const psE=new THREE.Object3D();

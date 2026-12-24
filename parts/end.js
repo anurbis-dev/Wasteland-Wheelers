@@ -42,7 +42,7 @@ addEventListener('resize',size);size();
 const z0=saved.z||0; org.set(at(z0).c,at(z0).b,z0); trackM.position.copy(org);heapM.position.copy(org);dust.position.copy(org);
 setCar(saved.car??OPT.car); reset(z0); car.v.copy(V(0,0,14).applyQuaternion(car.q)); if(!demo){car.v.set(0,0,0);$('ui').classList.remove('demo')} setAuto(auto); setCam(camMode); soundIcon(); engIcon(); buildMenu();
 for(const w of car.wheels) w.om=car.v.length()/w.r;
-let last=0,slow=0,frames=0,ready=false;
+let last=0,slow=0,frames=0,ready=false,open=false;
 function tick(dt){ swapStep(dt); gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); control(dt); engineStep(dt); blow.v=0; const n=Math.max(1,Math.ceil(dt*240)); for(let i=0;i<n;i++) step(dt/n); rebase(); heapStep(dt); tracks(dt); soilStep(dt); dirtStep(dt); giStep(); dustStep(dt); pressStep(dt); camStep(dt); lensStep(dt); heightStep(); waveStep(dt); plantLod(); pose(dt); leafShadows(dt); shadeStep(); hud(dt); idleStep(dt); sound(dt); }
 /* When frames take too long, detailed plants and grass are first gradually drawn closer to the camera only. The resolution is the last
    resort: it goes down only if that was not enough and the game still runs below 36 fps, and it comes back if lowering it did not help.
@@ -54,8 +54,9 @@ function pace(raw){ if(raw>.2) return; slow=lerp(slow||raw,raw,.04); if(++frames
   if(was&&slow>was*.95){ dpr=full;gaveUp=true;size() } else if(dpr>1){ was=slow;dpr=Math.max(1,dpr*.87);size() } }
 function frame(now){
   requestAnimationFrame(frame);
-  if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
-    if(n<7) return; ready=true; shadeAll(); cabWarm(); SPECS.forEach((s,i)=>bodyOf(i)); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
+  if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); for(let i=c-1;i<=c+5;i++) if(!chunks.has(i)) return;
+    ready=true; warmUp().catch(e=>console.error(e)).then(()=>BRAND.ready(()=>{$('load').remove();open=true;last=performance.now();if(demo)BRAND.intro()})); }
+  if(!open) return; // the game stands still until the loader is covered, so the badge has the GPU to itself
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
   pace(raw);
   if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod();leafShadows(raw)}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
@@ -65,4 +66,5 @@ window.buggy={pools,ps,set veil(v){veil=v},pace,get dpr(){return dpr},get load()
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }
-if(hot?.ready) hot.ready(d=>start(d||{})); else start(hot?.data??{});
+// start() blocks the page for a while: the badge has to be on the screen and turning before that
+BRAND.shown.then(()=>{ if(hot?.ready) hot.ready(d=>start(d||{})); else start(hot?.data??{}) });

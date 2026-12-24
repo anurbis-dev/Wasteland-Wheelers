@@ -16,8 +16,12 @@ function car(p,F,L,W){ const e=div('car',p), spin=[], w=n=>{ const[r,x,y,side]=W
 
 /* ---- title ---- */
 let T=null, wanted=false;
+// the car comes in along the upper edge of the plate: near and rear wheel stay on that line, which is flatter on the right (see RIDGE in brand/make.py)
+function ridePath(e,b){ const[r,x0,y,]=WHEEL.near,x1=WHEEL.rear[1],N=16,D=442, S=.21,E=.09,Q=420, drop=x=>{ const d=Math.min(x-x0,Q); return S*d-(S-E)*d*d/(2*Q)+E*Math.max(0,x-x0-Q) }, tilt=d=>Math.atan2(drop(x1+d)-drop(x0+d),x1-x0);
+  e.style.transformOrigin=`${(x0-b[0])/b[2]*100}% ${(y+r-b[1])/b[3]*100}%`;
+  return Array.from({length:N+1},(_,i)=>{ const d=D*(1-i/N); return{transform:`translate(${d/LOGO[2]*100}cqw,${-drop(x0+d)/LOGO[2]*100}cqw) rotate(${(tilt(0)-tilt(d))*180/Math.PI}deg)`,opacity:Math.min(1,i/N*4)} }) }
 async function lockup(h){ const L=await file('logo'), e=div('lk'), p={}; for(const n of['outline','sun','butteR','butteL','dustR','dustL','dustM','plate','car']) p[n]=layer(e,LOGO,L[n].b,L[n].s,n);
-  const word=n=>Object.keys(L).filter(k=>RegExp('^'+n+'\\d$').test(k)).map(k=>layer(e,LOGO,L[k].b,L[k].s)); T={e,p,w:[word('a'),word('b')]}; h.replaceChildren(e); if(wanted) intro(); else if(!calm) e.style.visibility='hidden'; }
+  const word=n=>Object.keys(L).filter(k=>RegExp('^'+n+'\\d$').test(k)).map(k=>layer(e,LOGO,L[k].b,L[k].s)); T={e,p,w:[word('a'),word('b')],path:ridePath(p.car,L.car.b)}; h.replaceChildren(e); if(wanted) intro(); else if(!calm) e.style.visibility='hidden'; }
 // the logo is put together from its parts and then stands still; the contour closes it. SLOW stretches the whole timeline
 const SLOW=2.2;
 function intro(){ wanted=true; if(!T||T.on) return; T.on=1; const{e,p,w}=T, A=(e,k,o)=>an(e,k,{...o,duration:o.duration*SLOW,delay:350+o.delay*SLOW}), rise=(q,y,duration,delay,easing)=>A(q,[{transform:`translateY(${y}cqw)`,opacity:0},{opacity:1,offset:.1},{transform:'none',opacity:1}],{duration,delay,easing});
@@ -25,12 +29,12 @@ function intro(){ wanted=true; if(!T||T.on) return; T.on=1; const{e,p,w}=T, A=(e
   A(p.plate,[{clipPath:'inset(-2% 100% -2% -2%)'},{clipPath:'inset(-2% -2% -2% -2%)'}],{duration:420,delay:0,easing:'cubic-bezier(.7,0,.2,1)'});
   rise(p.sun,33,800,260,OUT); rise(p.butteR,25,620,440,BACK); rise(p.butteL,18,560,520,BACK);
   w.forEach((g,k)=>g.forEach((q,i)=>A(q,[{transform:`translate(${k?9:-9}cqw,-3cqw) scale(1.9) rotate(${k?7:-7}deg)`,opacity:0},{transform:'scale(.94)',opacity:1,offset:.7},{transform:'none',opacity:1}],{duration:300,delay:360+k*230+i*36,easing:'cubic-bezier(.3,0,.3,1)'})));
-  A(p.car,[{transform:'translate(46cqw,-8.3cqw)',opacity:0},{opacity:1,offset:.25},{transform:'none',opacity:1}],{duration:620,delay:800,easing:OUT});
+  A(p.car,T.path,{duration:620,delay:800,easing:OUT});
   for(const[n,x,t]of[['dustR','0%',1040],['dustM','50%',1100],['dustL','100%',1160]]){ p[n].style.transformOrigin=x+' 100%'; A(p[n],[{transform:'scale(.2,0)',opacity:0},{transform:'none',opacity:1}],{duration:380,delay:t,easing:OUT}) }
   A(p.outline,[{opacity:0,transform:'scale(.96)'},{opacity:1,transform:'none'}],{duration:240,delay:1520,easing:OUT}); A(e,[{transform:'none'},{transform:'scale(1.035)',offset:.4},{transform:'none'}],{duration:320,delay:1500,easing:'ease-in-out'}); }
 
 /* ---- loader: the badge turns, the car shakes inside ---- */
-async function loader(h){ const L=await file('emblem'), F=[962,163,544,544], e=div('bd'); layer(e,F,[962,163,544,544],L.ring.s,'ring'); const v=div('view',e), V=[1067,268,334,334]; layer(v,V,V,L.sky.s+L.rocks.s+L.ground.s); layer(v,V,L.front.b,L.front.s,'front'); h.replaceChildren(e); }
+async function loader(h){ const L=await file('emblem'), F=[962,163,544,544], e=div('bd'); layer(e,F,[962,163,544,544],L.ring.s,'ring'); const v=div('view',e), V=[1067,268,334,334]; layer(v,V,V,L.sky.s+L.rocks.s+L.ground.s); layer(v,V,L.front.b,L.front.s,'front'); h.replaceChildren(e); await new Promise(f=>requestAnimationFrame(()=>requestAnimationFrame(()=>setTimeout(f,60)))); }
 
 /* ---- screen wipe: brush strokes run after the car to the left and cover the screen, `mid` swaps what is behind them, then they leave ---- */
 let busy=false;
@@ -45,5 +49,7 @@ function wipe(mid,{car:withCar=false}={}){ if(busy||calm){mid();return} busy=tru
   setTimeout(()=>{ const t=performance.now(); try{mid()}finally{ const left=()=>setTimeout(()=>{ go?.(); B.forEach(([e,l])=>e.animate([{transform:'none'},{transform:`translateX(${-X}px)`}],{duration:tout-lag*2,delay:l<0?lag*1.6:l*lag+(withCar?110:0),easing:IN,fill:'both'})); setTimeout(()=>{root.remove();busy=false},tout+90) },Math.max(0,hold-(performance.now()-t))); requestAnimationFrame(()=>requestAnimationFrame(left)); } },tin+30); }
 // the loader stays long enough to be seen
 let loading=true; const born=performance.now(), ready=f=>setTimeout(()=>{loading=false;wipe(f)},calm?0:Math.max(0,3000-(performance.now()-born)));
-return{lockup,intro,loader,wipe,ready,get busy(){return busy||loading}} })();
-BRAND.loader(document.getElementById('ldE')).catch(()=>{}); BRAND.lockup(document.querySelector('#intro h1')).catch(()=>{});
+// settles when the badge is on the screen; a slow or failed file does not hold the game for long
+const shown=Promise.race([loader(document.getElementById('ldE')).catch(()=>{}),new Promise(f=>setTimeout(f,2500))]);
+return{lockup,intro,shown,wipe,ready,get busy(){return busy||loading}} })();
+BRAND.lockup(document.querySelector('#intro h1')).catch(()=>{});

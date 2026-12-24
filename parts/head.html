@@ -83,8 +83,8 @@ svg.i .f{fill:currentColor;stroke:none}
 #go svg{width:50px;height:50px}
 @keyframes pulse{50%{box-shadow:0 0 0 12px rgba(255,230,207,.45),0 10px 26px rgba(30,5,0,.5)}}
 #ui.demo .drive,#ui:not(.demo) #intro{display:none}
-#load{position:fixed;inset:0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:var(--coal);color:#fde7c4;font:400 18px/1.4 var(--disp);text-align:center;padding:24px;z-index:20}#load p{margin:0}
-#ldE{width:min(300px,64vw,56vh);aspect-ratio:1}.bd{position:relative;width:100%;height:100%;animation:logo .9s cubic-bezier(.2,1.3,.4,1) both}.bd .view{position:absolute;inset:19.3%;border-radius:50%;overflow:hidden}.bd .ring{animation:turn 26s linear infinite}.bd .front{animation:shake .52s ease-in-out infinite}
+#load{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;background:var(--coal);color:#fde7c4;font:400 18px/1.4 var(--disp);text-align:center;padding:24px;z-index:20}
+#ldE{width:min(300px,64vw,56vh);aspect-ratio:1}.bd{position:relative;width:100%;height:100%;animation:logo .9s cubic-bezier(.2,1.3,.4,1) both}.bd .view{position:absolute;inset:19.3%;border-radius:50%;overflow:hidden}.bd .ring{animation:turn 16s linear infinite}.bd .front{animation:shake .52s ease-in-out infinite}
 @keyframes logo{from{transform:scale(.6);opacity:0}}@keyframes turn{to{transform:rotate(1turn)}}@keyframes shake{0%,100%{transform:none}25%{transform:translateY(-1.4%) rotate(.5deg)}55%{transform:translateY(.9%) rotate(-.4deg)}78%{transform:translateY(-.6%)}}
 @media (max-width:400px){#top{gap:6px}#top button{width:44px;height:44px}#gauge{left:6px}}
 @media (orientation:landscape) and (max-height:480px){#pedals #nitro{bottom:0;right:182px;width:74px;height:80px}#gas{height:96px}#go{width:64px;height:64px;margin-top:4px}#go svg{width:38px;height:38px}#gauge{width:112px;height:112px}#kmh{top:33px;font-size:36px}#unit{top:68px}#stats{top:120px}#trick{top:12%}#zone{top:49%}}
@@ -184,7 +184,7 @@ input[type=range]:focus-visible{outline:3px solid #fff}
     <div id="start"><button id="cPrev" aria-label="Предыдущая машина"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M15 4l-8 8 8 8"/></svg></button><button id="go" aria-label="Сесть за руль" title="Сесть за руль"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9.500"/><circle cx="12" cy="12" r="2.600"/><path d="M2.800 10.800h6.700M14.500 10.800h6.700M12 14.600v6.900"/></svg></button><button id="cNext" aria-label="Следующая машина"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4l8 8-8 8"/></svg></button><span id="cName" class="sr" aria-live="polite"></span></div>
   </div>
 </div>
-<div id="load"><div id="ldE"></div><p id="ldT">Готовим ущелье…</p></div>
+<div id="load" role="status" aria-label="Загрузка"><div id="ldE"></div></div>
 <script>
 addEventListener('error',e=>{if(e.target.tagName=='LINK')return;const l=document.getElementById('load');if(l)l.textContent='Не удалось запустить 3D: '+(e.message||'не загрузилась библиотека three.js')},true);
 </script>
