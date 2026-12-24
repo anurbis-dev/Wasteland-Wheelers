@@ -110,7 +110,7 @@ const litPars=`
 #define HAS_PS
 float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
-  gSK=smoothstep(0.,1.,t.y+(n-.5)*.55*smoothstep(0.,.5,t.y));gSK=gSK*mix(gSK,1.,.35)*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark stain with a wide soft edge where something stands in the ground
+  gSK=clamp(t.y+(n-.5)*.22*smoothstep(0.,.5,t.y),0.,1.);gSK=gSK*gSK*(1.-smoothstep(.80,.98,max(e.x,e.y))); // faint stain that melts into the ground where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
@@ -133,7 +133,7 @@ function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=
         vec2 dq=vWP.xz-uSd.xz/max(abs(uSd.y),.3)*sign(uSd.y+1e-4)*vWP.y; float dl=texture2D(uN,dq*.042+uT*.0009).r*.55+texture2D(uN,dq*.15-uT*.0016).r*.45;
         reflectedLight.directDiffuse*=mix(1.,.16+1.5*smoothstep(.49,.60,dl),fst); }
       if(uHi>.01)reflectedLight.directDiffuse+=diffuseColor.rgb*headLamp(-vViewPosition,normal);
-${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.82,.88,.90);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
+${far?'':'      if(uTk>.01)reflectedLight.directDiffuse+=(diffuseColor.rgb*.85+.05)*tailLamp(-vViewPosition,normal);\n'}${light}${sink?'\n{vec3 sk=1.-gSK*vec3(.46,.52,.54);reflectedLight.directDiffuse*=sk;reflectedLight.indirectDiffuse*=sk;}':''}`); };
   m.customProgramCacheKey=()=>color+normal+vertex+light+pars+occ+bk+vend+far+sink; return m;
 }
 /* big soft blotches of hue over sand and rock, tens of metres wide */
