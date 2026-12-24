@@ -238,9 +238,9 @@ function dustStep(dt){ const r=Math.random, K=Math.min(2,GV.dust)*(mobile?.75:1)
   if(car.landed>.5&&!demo) slam(car.landed); craterStep(dt);
   acc+=dt*60; const emit=acc>=1; if(emit) acc%=1; const sp=Math.hypot(car.v.x,car.v.z);
   for(const w of car.wheels){ // the moment a wheel hits the water
-    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),z=w.cp.z,wl=waterLevel(z); if(E>.2&&wl>-1e8){ const x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z; groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
-  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
-if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
+    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z,wl=waterLevel(Z); if(E>.2&&wl>-1e8){ bowHit(E*(w.front||car.v.dot(fw)<0?1:.6)); groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
+  bowStep(dt,emit);
+  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue } w.jet=0; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
     const gr=dustTone(X,Z,Y),lk=locked(w,sp),lx=lk?car.v.x/sp*w.r*.95:0,lz=lk?car.v.z/sp*w.r*.95:0;
     const s=(1-.55*gr)*(clamp(sp/24,0,1)*.60+clamp(w.slip,0,2)*.50)*(1-.60*f)*(1-.6*(S_wet(w)));
     if(w.fresh>.5&&sp>4){ for(let j=0;j<5*K;j++) puff(X+r()-.5,Y+.2,Z+r()-.5,car.v.x*.5+(r()-.5)*6,.4+r()*.8,car.v.z*.5+(r()-.5)*5,.9+r()*.5,.85*(1-.4*f),1.8+r()*1.4); for(let j=0;j<3*K;j++) puff(X,Y+.15,Z,car.v.x*.5+(r()-.5)*4,2+r()*2.5,car.v.z*.5+(r()-.5)*4,.7,1,.8,r()<f?4:3); }
@@ -269,7 +269,7 @@ if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
         const lo=du.by[i]+(1.0+.12*Q[q])*(.17+.20*Q[q+2])+.07*Math.sin(clock*(1.5+Q[q+2])+i), dy=lo-P[p+1]; P[p+1]+=dy*Math.min(1,dt*(dy>0?5:2.2)); } }
     if(du.life[i]<=0) Q[q+1]=0;
     du.r[q]+=du.rv[i]*dt; if(kd==0||kd==2) du.rv[i]*=1-dt*.45;
-    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; }
+    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; if(kd>5.5||kd==2) panels(i,dt); }
   for(const a of['at','q','r','kc','ve']) dg.attributes[a].needsUpdate=true; }
 /* a spinning wheel off the ground throws off what the tread still holds: dust, grains, a few stones, drops when wet. The supply runs out */
 function airDirt(w,K){ const v=w.om*w.r,A=clamp((Math.abs(v)-2)/16,0,1),L=w.load||0,wt=S_wet(w); if(w.con||(w.off||0)<.04||A<=0||(L<.04&&wt<.1)) return; const r=Math.random; hub.copy(car.p).addScaledVector(lf,w.x).addScaledVector(up,w.s).addScaledVector(fw,w.z); if(hub.y-groundNear(hub.x,hub.z)<w.r*.8) return;

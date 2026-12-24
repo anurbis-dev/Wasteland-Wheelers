@@ -1393,16 +1393,16 @@ function buildRhino({gp,gd,gc,gg,gl,gr}){ // three-axle hauler: armoured cab, ca
   gl.poly(0xffffff,[[.66,1.13,2.985],[.96,1.18,2.66],[.955,1.06,2.665],[.655,1.02,3.0]]).poly(0xffffff,[[.66,.98,3.0],[.80,1.0,2.85],[.795,.94,2.85],[.655,.92,3.0]]);
   gr.box(0xffffff,.80,1.72,-3.11,.26,.09,.02,true).box(0xffffff,.80,1.88,-3.09,.26,.04,.02,true); gd.box(G,0,.86,-3.12,1.9,.14,.10).bar(K,[.80,.86,-3.10],[.80,1.60,-3.06],.03);
 }
-/* wheels: [half track, z, radius, tyre width scale]; bp: body contact points of the left half; sph: collision spheres along the body */
+/* wheels: [half track, z, radius, tyre width scale]; bp: body contact points of the left half; pan: fenders and body outlines that stop flying water (water.js); sph: collision spheres along the body */
 const SPECS=[
  {id:'scorpion',half:[1.12,2.3],dirt:[.42,1.75],dive:1,name:'Скорпион',ws:[[1.31,1.02],[1.80,.12],.55],cab:[[-1.2,.62,1.22,1.76],[.82,.46,.95,.08]],M:1300,I:[1900,2200,900],P:310000,F:12500,mu:1,drag:1,com:.74,build:buildScorpion,wheels:[[1.16,1.66,.56,1],[1.16,-1.66,.56,1]],rim:[0,6,0xd8a27c,0x3b302b,0xb2673f],cal:0xc8281a,pitch:1,cam:1,
-  bp:[[.4,.46,2.2],[.95,.5,.5],[.95,.5,-.7],[.45,.45,-2.3],[1.35,1.3,-2.3],[.8,1.1,1.8],[.55,1.8,0],[.55,1.8,-.7],[.7,1.75,-2.5],[1.36,1.25,-1]],sph:[1.55,0,-1.6],
+  bp:[[.4,.46,2.2],[.95,.5,.5],[.95,.5,-.7],[.45,.45,-2.3],[1.35,1.3,-2.3],[.8,1.1,1.8],[.55,1.8,0],[.55,1.8,-.7],[.7,1.75,-2.5],[1.36,1.25,-1]],pan:[[.84,1.44,[[-.86,.70],[-.95,1.24],[-1.50,1.50],[-2.34,1.44],[-2.40,1.26]]],[0,.66,[[2.36,.46],[2.28,1.04],[1.55,1.19],[1.02,1.31],[.12,1.80],[-.65,1.84],[-1.96,1.50]]],[0,.92,[[2.2,.44],[-2.3,.44]]]],sph:[1.55,0,-1.6],
   heads:[[.56,1.03,2.14,1],[.47,.95,2.22,.5],[.1,1.83,.08,.4],[.3,1.83,.08,.4]],tails:[[1.12,1.42,-2.5,1],[.69,1.53,-2.74,.7]],flame:[.2,1.04,-2.75],ant:[-.68,1.52,-1.75],tower:[.50,.62],ix:.33,stat:[.80,.74,.62]},
  {id:'viper',half:[1.0,2.25],dirt:[.42,1.65],dive:.85,name:'Гадюка',ws:[[1.19,.74],[1.43,.50],.325],cab:[[-.60,.50,1.0,1.76],[.62,.35,.64,.06]],M:920,I:[1250,1450,620],P:262000,F:10800,mu:1.06,drag:.74,com:.70,build:buildViper,wheels:[[1.06,1.72,.50,.82],[1.14,-1.46,.60,1.12]],rim:[1,7,0xc9ced6,0x23262b,0xb9c41f],cal:0xc9d21e,pitch:1.24,cam:.94,
-  bp:[[.24,.5,2.35],[.78,.58,2.1],[.85,.5,.3],[.8,.5,-.7],[.42,.58,-2.05],[.38,1.78,-.3],[.98,1.95,-2.3],[.5,1.1,-1.8]],sph:[1.5,0,-1.5],
+  bp:[[.24,.5,2.35],[.78,.58,2.1],[.85,.5,.3],[.8,.5,-.7],[.42,.58,-2.05],[.38,1.78,-.3],[.98,1.95,-2.3],[.5,1.1,-1.8]],pan:[[0,.40,[[2.44,.48],[2.45,.74],[1.40,1.0],[.74,1.19],[.50,1.43]]],[0,.70,[[2.3,.46],[-2.05,.50]]]],sph:[1.5,0,-1.5],
   heads:[[.29,.76,2.10,1],[.13,1.86,.12,.5]],tails:[[.98,2.08,-2.66,1],[0,.62,-2.18,.9]],flame:[.34,1.27,-2.52],ant:[-.42,1.22,-1.95],tower:[.38,.52],ix:.30,stat:[.96,.95,.34]},
  {id:'rhino',rearSteer:.42,half:[1.2,3.0],dirt:[.55,2.35],dive:1.05,name:'Носорог',ws:[[1.72,2.22],[2.36,1.72],.66],cab:[[.62,.9,1.6,2.34],[.98,.66,2.06,1.62]],M:2500,I:[5600,6400,2100],P:470000,F:22500,mu:.98,drag:1.75,com:1.0,build:buildRhino,wheels:[[1.27,2.14,.64,1.15],[1.27,-.78,.64,1.15],[1.27,-2.22,.64,1.15]],rim:[2,8,0xc8c4ba,0x4c4f52,0xd06a1a],cal:0xe07a1c,pitch:.74,cam:1.3,
-  bp:[[.6,.6,3.0],[1.0,.7,2.5],[1.05,.7,.8],[.8,.74,-.8],[.8,.74,-3.0],[1.5,1.7,2.0],[1.5,1.7,-2.6],[.8,2.4,1.5],[.76,2.52,.3],[.95,2.12,-2.8]],sph:[2.2,.6,-1.0,-2.5],
+  bp:[[.6,.6,3.0],[1.0,.7,2.5],[1.05,.7,.8],[.8,.74,-.8],[.8,.74,-3.0],[1.5,1.7,2.0],[1.5,1.7,-2.6],[.8,2.4,1.5],[.76,2.52,.3],[.95,2.12,-2.8]],pan:[[.97,1.54,[[2.96,1.36],[2.49,1.70],[1.92,1.75],[1.46,1.63],[1.22,1.20]]],[.97,1.54,[[-.02,1.16],[-.31,1.62],[-.71,1.73],[-2.49,1.73],[-2.90,1.58],[-3.10,1.20]]],[0,1.0,[[3.10,.60],[3.06,1.20],[2.78,1.56],[2.22,1.72],[1.72,2.36],[.70,2.42],[.55,1.60],[-3.10,1.62]]],[0,.92,[[3.0,.60],[-3.1,.72]]]],sph:[2.2,.6,-1.0,-2.5],
   heads:[[.80,1.10,2.92,1],[.73,.96,2.96,.5],[.14,2.56,1.60,.5],[.42,2.56,1.60,.5]],tails:[[.80,1.72,-3.16,1],[.80,1.88,-3.14,.55]],flame:[.98,2.80,.32],ant:[-.92,2.10,.10],tower:[.66,.66],ix:.42,stat:[.58,.62,1]}];
 // headlight glow
 const glowT=(()=>{const c=document.createElement('canvas');c.width=c.height=64;const x=c.getContext('2d'),g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,'rgba(255,255,255,1)');g.addColorStop(.25,'rgba(255,255,255,.35)');g.addColorStop(1,'rgba(255,255,255,0)');x.fillStyle=g;x.fillRect(0,0,64,64);return new THREE.CanvasTexture(c)})();
@@ -1514,13 +1514,13 @@ function smoothGlass(g){ const P=g.attributes.position.array,n=P.length/9,c=V(),
 const _col=new THREE.Color(), bodies={}; let vis=null, carId=0;
 function bodyOf(i){ if(bodies[i]) return bodies[i]; const sp=SPECS[i],o=new THREE.Group(),b={gp:new Geo,gd:new Geo,gc:new Geo,gg:new Geo,gl:new Geo,gr:new Geo}; sp.build(b);
   const mk=(g,m,sh=true)=>{const q=new THREE.Mesh(g.geo(),m);q.castShadow=q.receiveShadow=sh;o.add(q);return q};
-  const pm=mk(b.gp,mats.paint);mk(b.gd,mats.dark);mk(b.gc,mats.copper);mk({geo:()=>smoothGlass(b.gg.geo())},glass,false).renderOrder=6;mk(b.gl,lampF,false);mk(b.gr,lampR,false);
+  const pm=mk(b.gp,mats.paint);mk(b.gd,mats.dark);mk(b.gc,mats.copper);const gm=mk({geo:()=>smoothGlass(b.gg.geo())},glass,false);gm.renderOrder=6;mk(b.gl,lampF,false);mk(b.gr,lampR,false);
   o.add(new THREE.LineSegments(new THREE.EdgesGeometry(pm.geometry,8),seamM)); o.position.y=-sp.com; o.visible=false; carG.add(o);
   // wiper: pivot at the bottom centre of the windscreen, rests along its lower edge
   const [[py,pz],[ty,tz],wr]=sp.ws,l=Math.hypot(ty-py,tz-pz),u=V(0,(ty-py)/l,(tz-pz)/l),wn=V(0,-u.z,u.y),wg=new THREE.Group(),wa=new Geo;
   wa.box(BLK,wr*.58,0,.012,wr*.84,.022,.016).box(GRA,wr*.32,.004,.034,wr*.60,.016,.012).box(GRA,wr*.60,0,.026,.05,.03,.02).add(new THREE.CylinderGeometry(.026,.032,.05,8),GRA,new THREE.Matrix4().makeRotationX(Math.PI/2).setPosition(0,0,.015));
   wg.add(new THREE.Mesh(wa.geo(),wipM)); wg.matrixAutoUpdate=false; wg.matrix.makeBasis(V(1,0,0),u,wn).setPosition(0,py+wn.y*.012,pz+wn.z*.012); o.add(wg);
-  return bodies[i]={o,cab:furnish(i,o),wip:wg.children[0],wu:u,glows:lampsOf(o,sp.heads,.55,0x9fc8ff).map(g=>{if(g.position.y>sp.ws[1][0]-.1)roofHalo(g,sp.ws);return g}),tails:lampsOf(o,sp.tails,.6,0xff1206),flames:both(o,sp.flame,.01,0x6fa8ff),rim:rimOf(...sp.rim)}; }
+  return bodies[i]={o,gm,cab:furnish(i,o),wip:wg.children[0],wu:u,glows:lampsOf(o,sp.heads,.55,0x9fc8ff).map(g=>{if(g.position.y>sp.ws[1][0]-.1)roofHalo(g,sp.ws);return g}),tails:lampsOf(o,sp.tails,.6,0xff1206),flames:both(o,sp.flame,.01,0x6fa8ff),rim:rimOf(...sp.rim)}; }
 function setCar(i){ carId=(i+SPECS.length)%SPECS.length; if(vis) vis.o.visible=false; vis=bodyOf(carId); vis.o.visible=true; fitCar(SPECS[carId]); rimI.geometry=vis.rim; vis.rim.setAttribute('soil',rimA); for(const I of[cupI,perI,tireI,rimI,coilI,discI,calI,uprI]) I.count=NW; for(let i=0;i<6;i++) calI.setColorAt(i,_col.set(spec.cal)); calI.instanceColor.needsUpdate=true; linkI.count=NW*LINKS; bootI.count=NW*2; ant.pv=null;
   const sp=SPECS[carId],Z=sp.wheels.map(w=>w[1]); U.uWz.value.set(Z[0],Z[1],Z[2]??Z[1]); U.uBh.value.set(...sp.dirt); U.uCb.value.set(...sp.cab[0]);U.uCw.value.set(...sp.cab[1]);U.uWp.value.set(0,sp.ws[0][0],sp.ws[0][1],sp.ws[2]);U.uWu.value.copy(vis.wu); U.uKs.value.set(sp.half[0],sp.half[1],sp.com); { const h=sp.dirt[1]/2+.15; U.uVb.value.set(sp.half[0]*1.2+.1,h*1.2,sp.half[1]*1.15,h-sp.com); } }
 
@@ -1754,7 +1754,7 @@ function cabScreens(dt){ // twelve times a second, one screen at a time
    so shaders and buffers are ready and switching to the cockpit does not stall */
 function cabWarm(){ const b=vis.cab; if(b.warm) return; b.warm=true; const h=b.full(),was=h.visible,L=[],Q=b.mir.map(m=>m.q.material); h.visible=true; b.mir.forEach((m,k)=>m.q.material=mirL[k]); for(const g of[h,...b.mir.map(m=>m.q)]) g.traverse(o=>{if(o.frustumCulled){o.frustumCulled=false;L.push(o)}});
   R.setViewport(0,0,8,8);R.setScissor(0,0,8,8);R.setScissorTest(true); R.render(scene,cam); R.setScissorTest(false);size0(); for(const o of L) o.frustumCulled=true; b.mir.forEach((m,k)=>m.q.material=Q[k]); h.visible=was&&camMode==4; }
-function cabinStep(dt){ const b=vis.cab,in_=camMode==4; if(in_) b.full(); b.lo.visible=!in_; if(b.hi) b.hi.visible=in_; glass.opacity=in_?.07:.30;
+function cabinStep(dt){ const b=vis.cab,in_=camMode==4; if(in_) b.full(); b.lo.visible=!in_; if(b.hi) b.hi.visible=in_; glass.opacity=in_?.07:.30; vis.gm.renderOrder=in_?8.4:6; /* the glass writes depth: from the seat it goes after dust and spray, or they vanish behind it */
   const st=clamp(car.steer*2.5,-1.5,1.5); b.a=b.a==9?st:damp(b.a,st,16,dt); const h=in_?b.wh:b.wl; h.matrix.copy(h.userData.M).multiply(_m.makeRotationZ(b.a)).multiply(h.userData.I); h.matrixWorldNeedsUpdate=true;
   if(in_){ const{lever,P}=b.hi.userData; b.hb=damp(b.hb||0,input.hand?1:0,18,dt); lever.matrix.makeTranslation(...P).multiply(_m.makeRotationX(-.42*b.hb)).multiply(inv3.makeTranslation(-P[0],-P[1],-P[2])); lever.matrixWorldNeedsUpdate=true; cabScreens(dt); eyePlace(); } }
 /* ---- the driver's head: sits in the cabin, lags a little behind its shaking, turns like the chase camera ---- */
@@ -2115,9 +2115,9 @@ function dustStep(dt){ const r=Math.random, K=Math.min(2,GV.dust)*(mobile?.75:1)
   if(car.landed>.5&&!demo) slam(car.landed); craterStep(dt);
   acc+=dt*60; const emit=acc>=1; if(emit) acc%=1; const sp=Math.hypot(car.v.x,car.v.z);
   for(const w of car.wheels){ // the moment a wheel hits the water
-    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),z=w.cp.z,wl=waterLevel(z); if(E>.2&&wl>-1e8){ const x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z; groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
-  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
-if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
+    if(w.wet>.04){ if((w.dry??9)>.22){ const E=clamp((sp+1.6*Math.max(0,-car.v.y))/15,0,1.5),x=car.p.x+lf.x*w.x+fw.x*w.z,Z=car.p.z+lf.z*w.x+fw.z*w.z,wl=waterLevel(Z); if(E>.2&&wl>-1e8){ bowHit(E*(w.front||car.v.dot(fw)<0?1:.6)); groundInfo(x,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(x,wl+.3,Z); splashRing(x,wl+.04,Z,w.r*.7,E*(w.front?1:.6)); } } w.dry=0 } else w.dry=(w.dry??9)+dt; }
+  bowStep(dt,emit);
+  if(emit) for(let k=0;k<NW;k++){const w=car.wheels[k]; if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue } w.jet=0; if(!w.con) continue; const X=w.cp.x,Y=w.cp.y,Z=w.cp.z, s0=at(Z), f=s0.f, o=s0.o, back=w.slip*3+Math.min(3,sp*.12), sg=Math.sign(car.v.dot(fw)||1);
     const gr=dustTone(X,Z,Y),lk=locked(w,sp),lx=lk?car.v.x/sp*w.r*.95:0,lz=lk?car.v.z/sp*w.r*.95:0;
     const s=(1-.55*gr)*(clamp(sp/24,0,1)*.60+clamp(w.slip,0,2)*.50)*(1-.60*f)*(1-.6*(S_wet(w)));
     if(w.fresh>.5&&sp>4){ for(let j=0;j<5*K;j++) puff(X+r()-.5,Y+.2,Z+r()-.5,car.v.x*.5+(r()-.5)*6,.4+r()*.8,car.v.z*.5+(r()-.5)*5,.9+r()*.5,.85*(1-.4*f),1.8+r()*1.4); for(let j=0;j<3*K;j++) puff(X,Y+.15,Z,car.v.x*.5+(r()-.5)*4,2+r()*2.5,car.v.z*.5+(r()-.5)*4,.7,1,.8,r()<f?4:3); }
@@ -2146,7 +2146,7 @@ if(w.wet>.03){ wheelWater(w,dt,sp); w.fresh=0; continue }
         const lo=du.by[i]+(1.0+.12*Q[q])*(.17+.20*Q[q+2])+.07*Math.sin(clock*(1.5+Q[q+2])+i), dy=lo-P[p+1]; P[p+1]+=dy*Math.min(1,dt*(dy>0?5:2.2)); } }
     if(du.life[i]<=0) Q[q+1]=0;
     du.r[q]+=du.rv[i]*dt; if(kd==0||kd==2) du.rv[i]*=1-dt*.45;
-    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; }
+    P[p]+=W[p]*dt;P[p+1]+=W[p+1]*dt;P[p+2]+=W[p+2]*dt; if(kd>5.5||kd==2) panels(i,dt); }
   for(const a of['at','q','r','kc','ve']) dg.attributes[a].needsUpdate=true; }
 /* a spinning wheel off the ground throws off what the tread still holds: dust, grains, a few stones, drops when wet. The supply runs out */
 function airDirt(w,K){ const v=w.om*w.r,A=clamp((Math.abs(v)-2)/16,0,1),L=w.load||0,wt=S_wet(w); if(w.con||(w.off||0)<.04||A<=0||(L<.04&&wt<.1)) return; const r=Math.random; hub.copy(car.p).addScaledVector(lf,w.x).addScaledVector(up,w.s).addScaledVector(fw,w.z); if(hub.y-groundNear(hub.x,hub.z)<w.r*.8) return;
@@ -2193,13 +2193,36 @@ function spout(x,y,z,vx,vy,vz,e,n){ const r=Math.random; // one throw of water: 
 function splashRing(x,y,z,R,e,fwd=.35){ // a ring of water thrown out by something heavy
   const r=Math.random,n=Math.round((8+12*e)*wetK); for(let i=0;i<n;i++){ const a=(i+r())/n*6.283,c=Math.cos(a),s=Math.sin(a),o=(1.6+2.6*e)*(.6+.6*r()); spout(x+c*R,y,z+s*R,car.v.x*fwd+c*o,(2.0+3.6*e)*(.6+.55*r()),car.v.z*fwd+s*o,e,1.6); }
   stamp(x,z,R+.7,-.24*Math.min(1.3,e),.9); }
-function wheelWater(w,dt,sp){ const r=Math.random,X=w.cp.x,Z=w.cp.z,wl=waterLevel(Z); if(wl<-1e8) return; const x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,y=wl+.03,sd=Math.sign(w.x),vf=car.v.dot(fw),spin=Math.max(0,Math.abs(w.om)*w.r-Math.abs(vf)),q=Math.sqrt(Math.min(1,w.wet/.28)),e=clamp(sp/17,0,1.45)*q;
+/* The bow wave: a wall of water pushed up ahead of the car. It bursts when the car runs into the water and stays lower while it ploughs on */
+const bow={t:0,e:0,n:0,dry:9}, BOWT=.6;
+function bowHit(E){ if(E>=bow.e*bow.t/BOWT){bow.e=E;bow.t=BOWT} }
+function bowStep(dt,emit){ bow.t=Math.max(0,bow.t-dt); const vf=car.v.dot(fw),sg=vf<0?-1:1,L=spec.half[1],hw=spec.half[0],X=car.p.x+fw.x*sg*L,Z=car.p.z+fw.z*sg*L,wl=waterLevel(Z),dp=wl<-1e8?0:wl-groundAt(X,Z); bow.dry+=dt; if(dp<.04||car.p.y+fw.y*sg*L-COMY>wl+.35) return;
+  if(bow.dry>.25) bowHit(clamp((Math.abs(vf)+1.6*Math.max(0,-car.v.y))/15,0,1.4)); bow.dry=0; // the nose has just reached the water
+  const A=Math.min(1.4,Math.max(clamp((Math.abs(vf)-5)/17,0,1)*.45*Math.sqrt(Math.min(1,dp/.35)),bow.e*bow.t/BOWT)); if(A<.03) return;
+  for(const u of[-.6,0,.6]) stamp(X+fw.x*sg*.6+lf.x*u*hw,Z+fw.z*sg*.6+lf.z*u*hw,1.1,dt*A*1.7,dt*A*5);
+  if(!emit) return; const r=Math.random; groundInfo(X,Z,wl); for(let i=0;i<3;i++)PC[i]=GC[i]; puffLit=litAt(X,wl+.3,Z);
+  for(let n=A*12*wetK;n>0&&r()<n;n--){ const u=r()*2-1,a=sg*(.30-.45*u*u+r()*.3),b=u*hw*1.05,o=u*(1.2+3.4*A),f=.94+.18*r(),h=sg*(.6+1.6*A)*r(); bow.n++;
+    spout(X+fw.x*a+lf.x*b,wl+.04,Z+fw.z*a+lf.z*b,car.v.x*f+fw.x*h+lf.x*o,(1.7+5.4*A)*(1-.3*u*u)*(.6+.6*r()),car.v.z*f+fw.z*h+lf.z*o,Math.min(1,A),1); } }
+/* Water, mud and chips cannot pass through the fenders and the body. spec.pan lists panels as [x from, x to, outline of [z,y]] for both sides, measured like the model.
+   A particle that crossed a panel during this step returns to its side and slides along it; next to a panel its picture is kept small enough not to stick out */
+const pnA=V(),pnB=V();
+function panels(i,dt){ const P=du.p,W=du.v,Q=du.q,p=i*3,q=i*4; pnA.set(P[p]+org.x-car.p.x,P[p+1]+org.y-car.p.y,P[p+2]+org.z-car.p.z); if(pnA.lengthSq()>spec.half[1]**2+4) return;
+  pnB.crossVectors(car.w,pnA); const a=W[p]-car.v.x-pnB.x,b=W[p+1]-car.v.y-pnB.y,c=W[p+2]-car.v.z-pnB.z, x1=pnA.dot(lf),y1=pnA.dot(up)+COMY,z1=pnA.dot(fw), vy=a*up.x+b*up.y+c*up.z,vz=a*fw.x+b*fw.y+c*fw.z,x0=x1-(a*lf.x+b*lf.y+c*lf.z)*dt,y0=y1-vy*dt,z0=z1-vz*dt;
+  { const[B,C]=spec.cab,k=clamp((y1-B[2])/(B[3]-B[2]),0,1); if(y1>B[1]&&y1<B[3]&&z1>B[0]&&z1<lerp(C[2],C[3],k)&&Math.abs(x1)<lerp(C[0],C[1],k)){ du.life[i]=Math.min(du.life[i],.001); return } } // nothing flies about inside the cabin
+  let cap=9; for(const[xa,xb,L]of spec.pan){ const ax=Math.abs(x1); if(ax<xa-.05||ax>xb+.05) continue;
+    for(let j=0;j<L.length-1;j++){ const[az,ay]=L[j],dz=L[j+1][0]-az,dy=L[j+1][1]-ay,l=Math.hypot(dz,dy),nz=-dy/l,ny=dz/l, d0=(z0-az)*nz+(y0-ay)*ny,d1=(z1-az)*nz+(y1-ay)*ny,on=t=>t>-.04&&t<l+.04;
+      if(d0*d1<=0&&d0!=d1){ const t=d0/(d0-d1),zc=lerp(z0,z1,t),yc=lerp(y0,y1,t); if(on(((zc-az)*dz+(yc-ay)*dy)/l)){ // back to the side it came from
+          const s=d0>=0?1:-1,vn=vz*nz+vy*ny,mv=s*.05-d1,k=-1.12*vn; for(const[e,o]of[[0,'x'],[1,'y'],[2,'z']]){ const n=fw[o]*nz+up[o]*ny; P[p+e]+=n*mv; W[p+e]+=n*k; } cap=.12; pan.hits++; break } }
+      const u=((z1-az)*dz+(y1-ay)*dy)/l; if(on(u)) cap=Math.min(cap,Math.abs(d1)*2.1); } }
+  if(cap<Q[q]) Q[q]=Math.max(Math.min(Q[q],.13),cap); }
+const pan={hits:0};
+function wheelWater(w,dt,sp){ const r=Math.random,x=car.p.x+lf.x*w.x+fw.x*w.z,z=car.p.z+lf.z*w.x+fw.z*w.z,wl=waterLevel(z); if(wl<-1e8) return; const y=wl+.03,sd=Math.sign(w.x),vf=car.v.dot(fw),spin=Math.max(0,Math.abs(w.om)*w.r-Math.abs(vf)),q=Math.sqrt(Math.min(1,w.wet/.28)),e=clamp(sp/17,0,1.45)*q;
   groundInfo(x,z,wl); PC[0]=GC[0];PC[1]=GC[1];PC[2]=GC[2]; puffLit=litAt(x,wl+.3,z);
   if(sp>1.5){ // wings to both sides, wider and higher with speed
     const o=sd*(r()<.76?1:-.8),k=1.2+5.6*e; spout(x+lf.x*o*w.r*.5+fw.x*.2,y,z+lf.z*o*w.r*.5+fw.z*.2,car.v.x*.42+lf.x*o*k,(.9+4.2*e)*(.6+.6*r()),car.v.z*.42+lf.z*o*k,e,(.2+1.9*e)*wetK*(w.front?1.15:.85)); }
   if(locked(w,sp)){ const d=car.v.x/sp,g=car.v.z/sp; spout(x+d*w.r,y,z+g*w.r,car.v.x*(.85+.35*r())-g*(r()-.5)*4,(1.2+3.6*e)*(.6+.6*r()),car.v.z*(.85+.35*r())+d*(r()-.5)*4,e,(.3+1.6*e)*wetK) }
-  const S=clamp(spin*.11,0,1.4)*q+(car.boost?.25*q:0); if(S>.12&&!w.front||S>.5){ // a spinning wheel throws a fountain up and back, with the mud of the bed
-    const g=Math.sign(w.om)||1,b=1.5+4*S; spout(x-fw.x*g*w.r*.6,y+.05,z-fw.z*g*w.r*.6,car.v.x*.45-fw.x*g*b,2.4+4.4*S,car.v.z*.45-fw.z*g*b,S,1.9*S*wetK);
+  const S=(clamp(spin*.11+.42*(w.om>=0?car.thr:input.brake)*Math.min(1,Math.abs(w.om)*w.r/4),0,1.4)+(car.boost?.25:0))*q; w.jet=S; if(S>.06){ // every driven wheel throws a fountain up and back under power, a spinning one much more, with the mud of the bed
+    const g=Math.sign(w.om)||1,b=1.5+4*S; spout(x-fw.x*g*w.r*.6,y+.05,z-fw.z*g*w.r*.6,car.v.x*.45-fw.x*g*b,2.4+4.4*S,car.v.z*.45-fw.z*g*b,S,1.9*S*wetK*(NW>4?.8:1));
     if(r()<S*.8*wetK) puff(x-fw.x*g*.3,y,z-fw.z*g*.3,car.v.x*.4-fw.x*g*b*r()+(r()-.5)*2,2+4*S*r(),car.v.z*.4-fw.z*g*b*r()+(r()-.5)*2,.16+r()*.3,1,1.6,9); if(r()<S*.16) puff(x,y,z,car.v.x*.4-fw.x*g*b+(r()-.5)*2,2.5+3*r(),car.v.z*.4-fw.z*g*b+(r()-.5)*2,.3+r()*.4,1,2.4,8); } }
 // a wheel that slides without turning (handbrake or locked by the brake) ploughs: everything flies ahead of it, not behind
 const locked=(w,sp)=>sp>2.5&&((input.hand>0&&!w.front)||Math.abs(w.om)*w.r<sp*.35);
@@ -2815,7 +2838,7 @@ function frame(now){
   if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod();leafShadows(raw)}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
 }
 document.addEventListener('visibilitychange',()=>{if(au?.on)document.hidden?au.A.suspend():au.A.resume()});
-window.buggy={pools,ps,set veil(v){veil=v},pace,get dpr(){return dpr},get load(){return load},set load(v){load=v},swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,lens:ln,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
+window.buggy={pools,ps,set veil(v){veil=v},pace,get dpr(){return dpr},get load(){return load},set load(v){load=v},swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,dustO:()=>org,bow,pan,lens:ln,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }
