@@ -8,7 +8,7 @@ function leanStep(dt){ if(!(dt>.002)) return; const vf=car.v.dot(fw), a=clamp((v
   const to=clamp(-lean.f*.0064*spec.dive,-.085,.085), h=Math.min(dt,.034)/2; for(let i=0;i<2;i++){ lean.v+=(62*(to-lean.a)-6.6*lean.v)*h; lean.a+=lean.v*h; }
   const sd=clamp(car.w.dot(up)*vf,-14,14)*on; lean.g=damp(lean.g,sd,9,dt); const tb=clamp(lean.g*.0088*spec.dive,-.10,.10); for(let i=0;i<2;i++){ lean.u+=(58*(tb-lean.b)-6.8*lean.u)*h; lean.b+=lean.u*h; } }
 function pose(dt){
-  leanStep(dt); carG.position.copy(car.p); carG.quaternion.copy(car.q).multiply(_q.setFromAxisAngle(AX,lean.a)).multiply(_q.setFromAxisAngle(AZ,lean.b)); cabinStep(dt);
+  leanStep(dt); carG.position.copy(car.p); carG.quaternion.copy(car.q).multiply(_q.setFromAxisAngle(AX,lean.a)).multiply(_q.setFromAxisAngle(AZ,lean.b)); U.uCm.value.setFromMatrix4(_m.makeRotationFromQuaternion(carG.quaternion)); cabinStep(dt);
   car.wheels.forEach((w,i)=>{ // squash of the tyre: from the load, a little springy; the hub comes down by as much, less what the physics already let it sink
     const sT=w.con?clamp(Math.max(w.pen,w.r*.052*(1-.25*sstep(6,26,Math.abs(w.om)*w.r))*Math.pow(w.fn/(3188*w.q),.7)),0,w.r*.16):0; if(!(w.sq>=0)) w.sq=0; w.sq+=(sT-w.sq)*(1-Math.exp(-dt*(w.con?20:14)));
     const sd=Math.sign(w.x),f=w.front,y=w.s-Math.max(0,w.sq-(w.con?w.pen:0))+w.z*lean.a-w.x*lean.b,z=w.z,yo=w.s0+.18,wx=Math.abs(w.x),ws=spec.wheels[i>>1][3],k=w.r/.56,b=i*LINKS;

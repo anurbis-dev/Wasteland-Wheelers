@@ -161,7 +161,7 @@ function heightStep(){ const cx=Math.round(cam.position.x/HMC),cz=Math.round(cam
   const L=HMN*HMC; hm.u.set(org.x/L-Math.floor(org.x/L)+.5/HMN,org.z/L-Math.floor(org.z/L)+.5/HMN,1/L,L*.46); if(ch) hT.needsUpdate=true; }
 const windV=V(-3,0,-8); U.uWv={value:windV}; U.uAt={value:atlas};
 // q: size, opacity, own random number, kind; r: spin angle, atlas cell, age 0..1
-const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uH:{value:800},uNr:{value:new THREE.Vector2(1.8,5)}},
+const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,uniforms:{...U,uOg:{value:org},uH:{value:800},uNr:{value:new THREE.Vector2(1.8,5)}},
   vertexShader:`${giVert}attribute vec4 q,r;attribute vec3 kc,at,ve;varying vec2 pc;varying vec3 vw,vC;varying float vS,vR;uniform float uH,uT;uniform vec3 uTp,uHd,uWv;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca;varying vec3 w;varying float tl;varying vec3 vV;void main(){v=q;vr=r;vk=kc;giAt((modelMatrix*vec4(at,1.)).xyz);vec4 m=modelViewMatrix*vec4(at,1.);{vec3 l=uTp-m.xyz;float d=length(l);tl=smoothstep(-.2,.6,dot(l/d,uHd))/(1.+d*d*.18);}w=m.xyz*mat3(viewMatrix);gl_Position=projectionMatrix*m;
     cs=vec2(cos(r.x),sin(r.x)); float a=0.; bool wd=abs(q.w-5.)<.5; if(wd){vec4 e=projectionMatrix*(m+viewMatrix*vec4(uWv*.05,0.));vec2 d=(e.xy/e.w-gl_Position.xy/gl_Position.w)*vec2(projectionMatrix[1][1]/projectionMatrix[0][0],1.);a=clamp(atan(d.y,abs(d.x)+1e-4)*sign(d.x)*-1.,-.22,.22)+(q.z-.5)*.10;} ca=vec2(cos(a),sin(a));
     float br=1.+(q.w<.5||wd?.09:0.)*sin(uT*(1.3+2.9*q.z)+q.z*47.);
@@ -169,7 +169,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
       vec3 e=mat3(viewMatrix)*ve;float l=length(e.xy),s=1.+min(l*(q.w<6.5?.10:.055),1.1);vec2 d=l>.01?e.xy/l:vec2(1.,0.);k=d*k.x*s+vec2(-d.y,d.x)*k.y/sqrt(s);}
     if(q.w<.5||wd){ // square clouds, but their centre sinks under the ground as they grow, so only a low top rolls over it; seen from above it stays in place
       float up=abs(normalize(cameraPosition-(modelMatrix*vec4(at,1.)).xyz).y); dn=max(0.,(q.w<.5?.35*vS-.62-.055*vS:.27*vS-.95))*(1.-up*up); m.xyz-=dn*viewMatrix[1].xyz; } vV=m.xyz+vec3(k,0.);gl_Position=projectionMatrix*vec4(vV,1.); vw=at-vec3(0.,dn,0.)+vec3(k,0.)*mat3(viewMatrix); vC=cameraPosition-(modelMatrix*vec4(at,1.)).xyz;if(q.y<=.002||length(vC)<vS*.10)gl_Position=vec4(2.,2.,2.,1.);}`,
-  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;${hazeFn}
+  fragmentShader:`uniform sampler2D uN,uAt;uniform vec2 uNr;uniform float uCar,uCamb,uHi,uT,uFd;uniform vec3 uSC,uAC,uHm,uGiC;uniform float uTk;varying vec4 vG1;varying vec3 vG2;varying vec4 v,vr;varying vec3 vk;varying vec2 cs,ca,pc;varying vec3 w,vw,vC;varying float tl,vS,vR;varying vec3 vV;uniform vec3 uHp,uHd;uniform sampler2D uHT;uniform vec4 uHO;uniform vec3 uKp,uKs,uOg;${cabCut}${hazeFn}
   float soft(float h){ if(length(vC.xz)>uHO.w)return 1.; float g=texture2D(uHT,vw.xz*uHO.z+uHO.xy).r; return smoothstep(0.,h,vw.y-g); }
   // light a cloud scatters inside the headlight cone: strong near the car, soft at the rim, brighter when looking into the lamps
   float inBeam(){ vec3 L=vV-uHp;float d=length(L);L/=d;float c=dot(L,uHd);return uHi*(smoothstep(.80,.97,c)+.10*smoothstep(.45,.85,c))/(1.+d*d*.010)*smoothstep(.0,1.5,d)*(.75+.9*pow(max(dot(L,-normalize(vV)),0.),3.)); }
@@ -198,6 +198,7 @@ const dustMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,unifor
    else if(kd>7.5){ a*=smoothstep(.5,1.6,L); k=pow(t.rgb,vec3(2.2))*1.25*lt; }
    else { a*=smoothstep(.5,1.8,L); k=mix(pow(t.rgb,vec3(2.2))*2.2,vk*(.7+.5*t.r),.45)*lt; }
    { float q=L*uFd; k=mix(k,hazeCol(w/L),1.-exp(-q*q)); }
+   a*=smoothstep(-.03,.05,cabD(vw+uOg)); // clouds and drops end at the cabin
    gl_FragColor=vec4(k,a);
    #include <tonemapping_fragment>
    #include <colorspace_fragment>
