@@ -53,7 +53,7 @@ function buildMenu(){ $('o-tricks').hidden=!TRICKS; buildGfx();
     r.addEventListener('input',()=>{OPT[k]=r.value/100;v();volumes()}); r.addEventListener('change',()=>{saveOpt();if(!au?.on){muted=false;setSound(true)}if(k=='sfx')play('rock2',.8)}); }
   { const r=$('o-day'),v=()=>{r.style.setProperty('--v',r.value+'%');const m=dayRate?3.5/dayRate:0; r.nextElementSibling.textContent=!m?'стоп':m<9.5?m.toFixed(1).replace('.',',')+' мин':Math.round(m)+' мин'}; r.value=Math.round(OPT.day*100);v();
     r.addEventListener('input',()=>{OPT.day=r.value/100;dayPace();v()}); r.addEventListener('change',saveOpt); }
-  for(const k of['fs','tricks','zone','gauge']){ const b=$('o-'+k),v=()=>b.setAttribute('aria-checked',!!OPT[k]); if(k=='fs'&&!canFull()){b.disabled=true;OPT.fs=false;$('fsNote').hidden=false} v();
+  for(const k of['fs','tricks','zone','gauge','lens']){ const b=$('o-'+k),v=()=>b.setAttribute('aria-checked',!!OPT[k]); if(k=='fs'&&!canFull()){b.disabled=true;OPT.fs=false;$('fsNote').hidden=false} v();
     b.addEventListener('click',()=>{OPT[k]=!OPT[k];v();saveOpt();applyOpt(); if(k=='fs'){if(OPT.fs)fullscreen();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}); }
   click('bMenu',()=>menu(!$('menu').classList.contains('on')));$('mClose').addEventListener('click',()=>menu(false));$('menu').addEventListener('pointerdown',e=>{if(e.target==$('menu'))menu(false)});
   $('cPrev').addEventListener('click',()=>swapTo(shownCar()+2));$('cNext').addEventListener('click',()=>swapTo(shownCar()+1)); $('menu').inert=true; showCar(); applyOpt(); }
