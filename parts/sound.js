@@ -21,7 +21,7 @@ function play(n,vol=1,rate=1,pan=0,cool=.05,key=''){ if(!au?.on||!au.B[n]) retur
   const s=au.A.createBufferSource(),g=au.A.createGain();s.buffer=au.B[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g); if(au.A.createStereoPanner){const p=au.A.createStereoPanner();p.pan.value=clamp(pan,-1,1);g.connect(p);p.connect(au.out)}else g.connect(au.out); g.connect(au.df); if(key) held[key]=g; s.start(); }
 /* Impacts. k is the strength 0..1 from the speed of the blow: harder is louder and lower, and every blow gets a slightly different pitch.
    One of several recordings is taken, never the same twice in a row. The last blows are kept in snd for the tests. */
-const snd={n:0,log:[],last:'',vol:0,rate:0,scrub:0,brush:0}, setT={}, setN={};
+const snd={n:0,log:[],last:'',vol:0,rate:0,scrub:0,brush:0,slide:0,slideMix:[0,0,0,0]}, setT={}, setN={};
 function strike(set,k,pan=0,cool=.13,gain=1){ const t=physT; if(t<(setT[set[0]]??-9)+cool&&k<(setN[set[0]]?.k||0)+.25) return; let i=Math.random()*set.length|0; if(set.length>1&&i==setN[set[0]]?.i) i=(i+1)%set.length; setT[set[0]]=t;setN[set[0]]={i,k};
   snd.n++;snd.last=set[i];snd.vol=gain*(.14+1.4*k**1.15);snd.rate=(1.22-.34*k)*(.93+Math.random()*.14)*Math.pow(kM,-.12); snd.log.push([set[i],snd.vol,snd.rate,snd.n]); if(snd.log.length>12) snd.log.shift(); play(set[i],snd.vol,snd.rate,pan,0); }
 const ROCKL=['rock1','rock2','rock3'],ROCKH=['stone1','stone2','stone3'],TREES=['tree1','tree2','tree3'],TWIGS=['twig1','twig2','twig3','twig4'],METAL=['metal1','metal2','crash'],SUSP=['susp1','susp2','susp3'],RATTLE=['rattle1','rattle2','rattle3'];
@@ -34,13 +34,20 @@ let brushK=0,crackT=0;
 function brushing(dt,sp){ let sum=0; const H=spec.half; for(const o of nearB){ const x=o.x-car.p.x,z=o.z-car.p.z,a=Math.abs(x*lf.x+z*lf.z)-H[0],b=Math.abs(x*fw.x+z*fw.z)-H[1],d=Math.hypot(Math.max(0,a),Math.max(0,b)),q=clamp(1.15-d/Math.max(.2,o.r),0,1),was=o.in; o.in=q>.3&&car.air<.3;
     if(!o.in) continue; sum+=q*(.35+.65*o.w); if(!was&&sp>1.5) strike(TWIGS,clamp(sp/20,0,1)*(.45+.55*o.w),(x*lf.x+z*lf.z>0?-1:1)*.35,.10,1.2); }
   brushK=damp(brushK,Math.min(1,sum),sum>brushK?18:6,dt); if((crackT-=dt)<=0&&brushK>.25&&sp>2){ crackT=.12+Math.random()*.5; if(Math.random()<.35+sp*.03) strike(TWIGS,clamp(sp/26,.02,.8)*brushK,Math.random()-.5,.08,.85) } }
+/* The car slips down a slope with nobody on the pedals: the ground under the wheels rustles. Every wheel gives its own share, by how fast its
+   tyre drags over the ground or creeps downhill; loose ground, stones, plants and water each have their own sound (slideMix, in this order). */
+let slideK=0;
+function sliding(dt,sp){ const X=snd.slideMix; let q=0,a=0,b=0,c=0,d=0,n=0; if(car.thr<.1&&!car.rev&&sp>.02) for(const w of car.wheels){ if(!w.con) continue;
+    const down=(car.v.x*w.n.x+car.v.z*w.n.z)/(sp*Math.max(.3,w.n.y)), drag=Math.abs(w.om)*w.r<sp*.5?sstep(.02,.12,down):0, roll=sstep(.06,.20,down)*(1-sstep(2,5,sp))*.7;
+    q+=Math.max(drag,roll)/NW; const x=w.cp.x,z=w.cp.z,f=at(z).f,wet=Math.min(1,w.wet*5),so=w.rock?0:softAt(x,z); a+=(.25+.75*so)*(1-wet*.6); b+=(1-so)*(1-f*.7)*(1-wet*.6); c+=f*(1-wet); d+=wet; n++; }
+  q*=Math.pow(clamp(sp/2.5,0,1),.6); if(n){ const k=1-Math.exp(-8*dt); [a,b,c,d].forEach((v,i)=>X[i]+=(v/n-X[i])*k) } slideK=damp(slideK,q,q>slideK?14:6,dt); snd.slide=slideK; }
 let revK=0,revR=1,steerWas=0,scrubK=0,scrubR=1;
 let gear=0,rpm=.2,shiftT=0,wasBoost=false;
 function sound(dt){
   const om=Math.abs(car.wheels[2].om+car.wheels[3].om)*.5*car.wheels[2].r/.56, UPS=[15,28,42,99],DN_=[0,11,22,35],TOP=[17,31,46,66];
   shiftT-=dt; if(shiftT<=0){ if(gear<3&&om>UPS[gear]){gear++;shiftT=.28}else if(gear&&om<DN_[gear]){gear--;shiftT=.2} }
   const want=!eng.run?0:clamp(om/TOP[gear],.17,1.12)+(shiftT>0&&gear?-.06:0)+(car.air>.15?car.thr*.22:0); rpm=eng.run?damp(rpm,Math.max(want,.17+car.thr*.18),rpm>want+.2&&eng.spin<.999?4:11,dt):damp(rpm,0,3.5,dt);
-  const sp=Math.hypot(car.v.x,car.v.z); brushing(dt,sp); landing(dt);
+  const sp=Math.hypot(car.v.x,car.v.z); brushing(dt,sp); landing(dt); sliding(dt,sp);
   if(!au?.on) return; const t=au.A.currentTime,set=(p,v,k=.05)=>p.setTargetAtTime(v,t,k),L=au.L, load=Math.max(car.thr*(shiftT>0?.35:1),(car.rev||0)*.6), F=(21+rpm*92)*spec.pitch*(.35+.65*eng.spin);
   const hi=sstep(.30,.72,rpm), vol=(.42+.42*load+(car.boost?.15:0))*sstep(0,.55,eng.spin);
   if(L['engine-low']){set(L['engine-low'].s.playbackRate,F/28.3,.03);set(L['engine-low'].g.gain,vol*Math.cos(hi*1.35))} if(L['engine-high']){set(L['engine-high'].s.playbackRate,F/53.8,.03);set(L['engine-high'].g.gain,vol*Math.sin(hi*1.571)*.9)}
@@ -48,8 +55,9 @@ function sound(dt){
   let slip=0,con=0,wet=0,rough=0; for(const w of car.wheels){if(w.con){con++;slip+=Math.min(w.slip,2);wet=Math.max(wet,w.wet||0);rough+=Math.abs(w.sv)}} slip/=NW;con/=NW;rough/=NW;
   const v=clamp(sp/28,0,1.2),s=at(car.p.z),ad=Math.abs(car.p.x-s.c),stony=clamp(.16+s.rk*.75+s.tn*.4+sstep(8,16,ad)*(1-s.pl*.8)*.5-s.sm*.1,0,1)*(wet>.05?.2:1);
   const lay=(n,g,r,f)=>{const l=L[n];if(!l)return;set(l.g.gain,g,.06);set(l.s.playbackRate,r,.08);if(f)set(l.f.frequency,f,.08)};
-  lay('sand',con*(v*.55+slip*.30)*(1-stony*.5)*(wet>.05?.3:1),.62+v*.62,900+v*4200);
-  lay('gravel',con*stony*(Math.pow(v,.8)*.75+slip*.4+Math.min(.3,rough*.10)),.65+v*.55,1800+v*7000);
+  const X=snd.slideMix,sl=n=>slideK*X[n],sv=Math.min(1,sp/3); // sliding downhill opens the same loops, never quieter than they already are
+  lay('sand',Math.max(con*(v*.55+slip*.30)*(1-stony*.5)*(wet>.05?.3:1),sl(0)*.6),.62+v*.62+sl(0)*.12,900+v*4200+sl(0)*(700+1300*sv));
+  lay('gravel',Math.max(con*stony*(Math.pow(v,.8)*.75+slip*.4+Math.min(.3,rough*.10)),sl(1)*.55),.65+v*.55,1800+v*7000+sl(1)*1500*(1+sv));
   lay('skid',con*clamp(slip-.55,0,1.2)*.22*(1-stony*.5),.62+v*.25,2600);
   // reverse gear whines with the speed, louder under power; with the engine off nothing drives the gearbox
   { const back=-car.v.dot(fw),q=eng.run&&car.thr<.2&&back>.15&&up.y>.3?sstep(.1,1.8,back)*(.45+.55*(car.rev||0)):0; if(revK<.02&&q>.02) revR=(.96+Math.random()*.08)*Math.pow(kM,-.3);
@@ -57,8 +65,8 @@ function sound(dt){
   // tyres turned on the spot; once the car rolls the other sounds cover it
   { const rate=Math.abs(car.steer-steerWas)/Math.max(dt,.001),q=con*Math.pow(clamp(rate/1.6,0,1),.7)*(1-sstep(.4,2,sp))*(wet>.05?.35:1); steerWas=car.steer; if(scrubK<.02&&q>.02) scrubR=(.88+Math.random()*.24)*Math.pow(kM,-.15);
     scrubK=damp(scrubK,q,q>scrubK?25:9,dt); snd.scrub=scrubK; lay('scrub',scrubK*1.05,scrubR*(.85+.25*scrubK),1600+stony*3200+scrubK*1500); }
-  snd.brush=brushK*sstep(.3,9,sp); lay('brush',snd.brush*.8,.80+v*.45,2600+v*7000);
-  let falls=0; for(const h of fallsNear(car.p.z)) falls=Math.max(falls,h.pw*clamp(1.15-Math.hypot(cam.position.x-h.x,cam.position.z-h.z)/70,0,1)**2); lay('water',con*Math.min(1,wet*4)*v,.95+v*.3,7000); ambience(falls,v);
+  snd.brush=brushK*sstep(.3,9,sp); lay('brush',Math.max(snd.brush*.8,sl(2)*.4),.80+v*.45,2600+v*7000);
+  let falls=0; for(const h of fallsNear(car.p.z)) falls=Math.max(falls,h.pw*clamp(1.15-Math.hypot(cam.position.x-h.x,cam.position.z-h.z)/70,0,1)**2); lay('water',Math.max(con*Math.min(1,wet*4)*v,sl(3)*.3),.95+v*.3,7000); ambience(falls,v);
   // one-shots: wheels over stones, stones flung at the floor, body hits, landings
   car.wheels.forEach((w,i)=>{ const pan=(w.x>0?-1:1)*.4; if(w.rock&&!w.rk0&&sp>2) play('pebble'+(1+i%3),clamp(.25+sp*.03,0,1)*clamp(w.rock*4,.35,1.1),.65+Math.random()*.5,pan,.03); if(w.rock>.14&&!w.rk0&&sp>3) strike(ROCKL,clamp(sp*w.rock/9,0,.7),pan,.12,.8); w.rk0=w.rock;
     if(w.con&&Math.random()<dt*(slip*5+stony*v*9)) play('pebble'+(1+(Math.random()*3|0)),.10+Math.random()*.28,1+Math.random()*1.1,pan,.04);

@@ -7,7 +7,7 @@ function fitCar(sp){ // turn a spec into wheels, loads and spring rates
   BP=sp.bp.flatMap(([x,y,z])=>[V(x,y-COMY,z),V(-x,y-COMY,z)]);
   // static load: front axle against the rear group, balanced about the centre of mass
   const zf=sp.wheels[0][1], rear=sp.wheels.slice(1), zr=-rear.reduce((a,w)=>a+w[1],0)/rear.length, Lf=M*G*zr/(zf+zr)/2, Lr=M*G*zf/(zf+zr)/2/rear.length;
-  car.wheels.length=0; sp.wheels.forEach(([x,z,r],a)=>{for(const s of[1,-1]){const s0=r-COMY,q=(a?Lr:Lf)/3188;car.wheels.push({x:x*s,z,r,s0,q,front:!a,s:s0,sv:0,om:0,rot:0,fn:0,slip:0,con:false,pv:0,n:V(0,1,0),cp:V(),a:0,rs:z/sp.wheels.at(-1)[1]})}}); // rs: axles nearer to the middle turn less, as the geometry wants
+  car.wheels.length=0; sp.wheels.forEach(([x,z,r],a)=>{for(const s of[1,-1]){const s0=r-COMY,q=(a?Lr:Lf)/3188;car.wheels.push({x:x*s,z,r,s0,q,front:!a,s:s0,sv:0,om:0,rot:0,fn:0,slip:0,con:false,pv:0,n:V(0,1,0),cp:V(),an:V(),hold:false,a:0,rs:z/sp.wheels.at(-1)[1]})}}); // rs: axles nearer to the middle turn less, as the geometry wants
   for(const w of car.wheels) w.om=car.v.length()/w.r; }
 const f=V(),T=V(),up=V(),fw=V(),lf=V(),rel=V(),hub=V(),pv=V(),wf=V(),tf=V(),ts=V(),Fc=V(),t1=V(),t2=V(),iq=new THREE.Quaternion();
 const addF=(F,r)=>{f.add(F);T.add(t2.crossVectors(r,F))};
@@ -19,7 +19,7 @@ const input={steer:0,gas:0,brake:0,hand:0,nitro:0};
 function normalAt(x,z,o){const e=.35;return o.set(groundAt(x-e,z)-groundAt(x+e,z),2*e,groundAt(x,z-e)-groundAt(x,z+e)).normalize()}
 function reset(z){ const s={...at(z)},s1=at(z+4).c; car.p.set(s.c,0,z); car.q.setFromAxisAngle(UP,Math.atan2(s1-s.c,4)); 
   let y=-1e9;for(let a=-2;a<=2;a+=.5)for(let b=-1.2;b<1.3;b+=.6)y=Math.max(y,groundAt(s.c+b,z+a)); car.p.y=y+COMY+.12; car.v.set(0,0,0);car.w.set(0,0,0);car.flip=0;
-  for(const w of car.wheels){w.s=w.s0-.05;w.sv=0;w.om=0;w.pv=0;w.sq=0} }
+  for(const w of car.wheels){w.s=w.s0-.05;w.sv=0;w.om=0;w.pv=0;w.sq=0;w.hold=false} }
 function step(h){ physT+=h;
   f.set(0,-M*G,0);T.set(0,0,0);
   up.set(0,1,0).applyQuaternion(car.q);fw.set(0,0,1).applyQuaternion(car.q);lf.set(1,0,0).applyQuaternion(car.q);
@@ -28,7 +28,10 @@ function step(h){ physT+=h;
   const wantRev=eng.run&&input.brake>.1&&vf<1.5&&input.gas<.1; // with the engine off the pedal only brakes
   car.rev=wantRev?input.brake:0;
   let drive=car.thr*Math.min(spec.F,(boost?1.8:1)*spec.P/Math.max(4,Math.abs(vf)))*(boost?1.35:1); if(wantRev) drive=-input.brake*6000*kM*clamp(1+vf/9,0,1);
-  const brake=wantRev?0:Math.max(input.brake*3000,input.gas<.05&&sp<1.5?900:0)*kM*4/NW; car.brk=brake;
+  // Off the gas the drivetrain holds the car back: it takes up the pull of the slope and a little more, so a car never gains speed downhill by itself
+  // and stops in the end. Only where the ground is too steep to hold a car it keeps slipping down at walking pace.
+  let coast=0; if(!wantRev&&input.gas<.05){ const dn=clamp(Math.abs(vf)<.3?Math.abs(fw.y):-fw.y*Math.sign(vf),0,.9),vc=dn>.42?.7+2*(dn-.42):0; coast=Math.max(900*sstep(2.5,1,sp),406*(.6+G*dn))*(vc?lerp(.5,1,Math.min(1,sp/vc)):1); }
+  const pedal=wantRev?0:input.brake*3000,brake=Math.max(pedal,coast)*kM*4/NW; car.brk=Math.max(pedal,sp<1.5?coast:0)*kM*4/NW; // the tail lights follow the pedal
   const maxA=lerp(.60,.15,clamp((sp-4)/30,0,1)); car.steer=damp(car.steer,input.steer*maxA,8,h);
   let ground=0,scrape=false;
   for(let i=0;i<NW;i++){ const w=car.wheels[i],front=w.front,o=car.wheels[i^1],WR0=w.r,SREST=w.s0,SMAX=SREST+BUMP,SMIN=SREST-DROOP;
@@ -52,13 +55,16 @@ function step(h){ physT+=h;
       const Gx=mu*Fn*cv/(ref*.15), I=7;
       let om=(w.om+h/I*(drive/NW*WR0+WR0*Gx*vl))/(1+h/I*WR0*WR0*Gx);
       const bt=brake*(front?.6:.4)*WR0*1.6+(!front&&input.hand?5200:0)+Fn*.012, db=h/I*bt/(1+h/I*WR0*WR0*Gx); om=Math.abs(om)<db?0:om-Math.sign(om)*db; w.om=om;
-      const Fx=clamp(Gx*(om*WR0-vl),-mu*Fn,mu*Fn), Fy=mu*Fn*cv*sy;
+      let Fx=clamp(Gx*(om*WR0-vl),-mu*Fn,mu*Fn), Fy=mu*Fn*cv*sy;
+      // a locked wheel that hardly moves grips the spot it stands on: slip friction alone gives no force at rest, so a parked car would creep downhill for ever
+      if(om===0&&Math.hypot(vl,vs)<.4){ if(!w.hold){w.hold=true;w.an.copy(hub)} const k=40000*w.q,b=bt/WR0/k,m=mu*Fn/k; t1.copy(hub).sub(w.an); const dl=clamp(t1.dot(tf),-b,b),ds=clamp(t1.dot(ts),-m,m);
+        w.an.copy(hub).addScaledVector(tf,-dl).addScaledVector(ts,-ds); Fx-=k*dl; Fy-=k*ds; const l=Math.hypot(Fx,Fy),c=l>mu*Fn?mu*Fn/l:1; Fx*=c; Fy*=c; } else w.hold=false;
       w.slip=Math.max(w.slip,Math.min(3,Math.hypot((om*WR0-vl),vs)*.35));
       Fc.copy(w.n).multiplyScalar(Fn).addScaledVector(tf,Fx).addScaledVector(ts,Fy);
       upF=Fc.dot(up); Fc.addScaledVector(up,-upF);
       w.cp.copy(hub).addScaledVector(w.n,-WR0+Math.max(0,pen));
       t1.copy(rel).addScaledVector(up,-WR0*.25); addF(Fc,t1);
-    } else { w.om+=h/7*(drive/NW*WR0*.5); w.om*=1-h*(.05+1.8*Math.min(1,w.wet/.4)+(brake?12:0)+(!front&&input.hand?15:0)); w.om=clamp(w.om,-110,110) }
+    } else { w.hold=false; w.om+=h/7*(drive/NW*WR0*.5); w.om*=1-h*(.05+1.8*Math.min(1,w.wet/.4)+(car.brk?12:0)+(!front&&input.hand?15:0)); w.om=clamp(w.om,-110,110) }
     w.fn=Fn;
     // quarter-car: progressive spring, asymmetric damper, anti-roll bar, bump stops
     const x=w.s-(SREST-SAG); let Fs=w.q*(KS*x+K3*x*x*x+(w.sv>0?CB:CR)*w.sv+KROLL*(w.s-o.s));
