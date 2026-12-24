@@ -74,3 +74,15 @@ for k in (1,2,3):
 S=4.; t=np.arange(int(S*R))/R; w=2*np.pi*t; jit=band(np.tile(noise(S),3),.2,14)[int(S*R):2*int(S*R)]; jit*=.25/np.std(jit); jit*=np.minimum(1,np.minimum(t,S-t)/.05)  # still at the seam
 whirr=(1+.30*np.sin(w*30)+.16*np.sin(w*42.5+1))*sum(a*np.sin(w*600*f+.55*f*np.sin(w*30)+.3*f*np.sin(w*42.5)+f*jit+p) for f,a,p in [(.5,.22,0),(1,1.,.4),(2,.55,1.1),(3,.30,2.),(4,.15,.7),(5,.08,2.6)])
 loop('reverse',whirr+.35*grains(S,[band(noise(1.),500,3500)],500,(.02,.05),(.8,1.2)),.24)
+# a wheel driving into water: the slap on the surface, a sheet of spray thrown up, then drops raining back. Mostly above 1 kHz, where the engine does not cover it
+W=[O(f'splash-{k}') for k in range(1,6)]; swim=O('swim-1'); flow=[O(f'water_flow-{k}') for k in (1,2,3)]; pour=[O('pour-1'),O('pour-2')]; bub=[O('bubbles-1'),O('bubbles-3'),O('bubbles-5')]
+def spray(sec, a, tail): t=np.arange(int(sec*R))/R; return norm(band(noise(sec),900,7500))*np.minimum(1,t/a)*np.exp(-t/tail)*(1+.5*band(noise(sec),0,25)/.03).clip(.4,1.6)
+def slap(f): t=np.arange(int(.22*R))/R; return norm(band(noise(.22),90,900)*np.exp(-t/.035))+.6*np.sin(2*np.pi*(f*t+f*.02*(1-np.exp(-t/.03))))*np.exp(-t/.05)
+for k,(a,b,r) in enumerate([(1,4,.80),(4,0,.85),(1,2,.70)],1):
+    save(f'splash{k}',fade(mix(1.25,(slap(95+12*k),0,.55),(crack(O(f'splash-{a+1}',r)),0,1.),(O(f'splash-{b+1}',r+.1),.05,.7),(spray(.9,.012,.16),.005,.50),(band(grains(.9,[swim,pour[0],W[0]],60,(.03,.12),(.8,1.4)),900),.22,.55)),.001,.45),.17)
+# the whole body falling into deep water: a heavy low blow, a wall of water, air bubbling up
+for k in (1,2):
+    save(f'plunge{k}',fade(mix(2.1,(slap(48+6*k),0,1.1),(O('splash-3',.62+.08*k),0,1.),(O(f'splash-{[5,2][k-1]}',.6),.02,.8),(spray(1.4,.03,.32),.01,.55),(band(grains(1.5,bub,50,(.06,.2),(.5,.9)),120),.25,.35),(band(grains(1.5,[swim,pour[0],W[0]],90,(.03,.12),(.8,1.4)),900),.45,.55)),.001,.7),.19)
+# wheels ploughing through water: torn splashes over a rushing stream, with gurgling below
+S=5.; wade=norm(band(grains(S,W[:3]+[W[4],swim],330,(.06,.30),(.65,1.15)),500,12000))+.45*norm(band(grains(S,flow,150,(.25,.7),(.8,1.1)),250))+.30*norm(grains(S,bub+[pour[1]],130,(.06,.22),(.6,1.1)))
+loop('wade',wade,.21)
