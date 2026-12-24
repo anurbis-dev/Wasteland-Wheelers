@@ -239,11 +239,19 @@ const plantTint=`
     vec3 bk=mix(mix(vec3(1.22,1.28,1.36),vec3(1.24,.82,.58),clamp(a*1.2-.1,0.,1.)),vec3(.52,.52,.56),i2*.75)*(.72+.56*in1);
     vColor.rgb*=mix(bk,lf,smoothstep(-.05,.09,(color.g-color.r)/(color.g+color.r+.002))); }`;
 const leafLight=`{ vec3 Ls=normalize((viewMatrix*vec4(uSd.y>0.?uSd:-uSd,0.)).xyz); float thr=pow(max(dot(normalize(vViewPosition),-Ls),0.),2.)*.55+.12; reflectedLight.directDiffuse+=diffuseColor.rgb*vec3(1.1,1.15,.5)*uSC*thr*sunVis(vA.xy); }`;
+/* The car presses low plants down and parts them. uPr (pressStep in grass.js) is a map of the ground around the car: g is how hard a spot
+   is pressed, ba the way out from under the body. A leaf reads it at its own root, so it moves as a whole; trunks and tall crowns stay. */
+const PRN=128, PRC=.25, pushV=`
+  { vec3 rw=(modelMatrix*vec4(instanceMatrix[3].xyz,1.)).xyz; vec2 rd=rw.xz-uKp.xz;
+    if(dot(rd,rd)<196.&&abs(rw.y-uKp.y)<6.&&!(stm.w>.5&&dot(stm.xyz,stm.xyz)>0.)){ mat3 im=mat3(instanceMatrix); vec3 lr=transformed+stm.xyz*(1.-stm.w); float hg=lr.y*length(im[1]);
+      vec4 pt=texture2D(uPr,(rw.xz+(im*lr).xz)/${(PRN*PRC).toFixed(1)}); float pk=pt.g*(1.-smoothstep(2.4,3.6,hg))*step(-.3,hg);
+      if(pk>0.){ vec2 o=(pt.ba*255.-128.)/127.*.8*pk; o+=vec2(sin(uT*17.+rw.x*3.+lr.z*2.),cos(uT*15.+rw.z*3.+lr.x*2.))*.16*pk*(1.-pk)*uPw; // it trembles while it stands up again
+        vec3 w=vec3(o.x,0.,o.y)*smoothstep(0.,.7,hg); transformed+=vec3(dot(im[0],w)/dot(im[0],im[0]),0.,dot(im[2],w)/dot(im[2],im[2])); transformed.y*=1.-.80*pk; } } }`;
 // the phase of the sway repeats every 256 m, the step in which the origin of the plant pools moves
-const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
+const leafDef={bk:'mix(.74,bakedSh(vWP,0.),clamp(vOc*1.7,0.,1.))',occ:'.62*(1.-smoothstep(0.,.75,transformed.y*length(instanceMatrix[1].xyz)))*step(-.5,transformed.y)',flat:false,vpars:'attribute vec4 anc,stm;uniform sampler2D uN,uPr;uniform vec3 uKp;uniform float uPw;\n',pars:cutPars,extra:{side:THREE.DoubleSide,vertexColors:true},normal:`normal=normalize(vNormal);`,color:' ',
   light:leafLight,vertex:lodFade.replace('ANC','vec3 an=anc.xyz;'+thick)+plantTint+`
   { vec3 ip=instanceMatrix[3].xyz; vec3 tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6; float ph=uT*1.7+(ip.x+ip.z)*.4908739;
-    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`};
+    transformed.x+=sin(ph)*.012*hh*hh*.5; transformed.z+=cos(ph*.8)*.010*hh*hh*.5; transformed.y+=sin(ph*2.3+tp.x*2.)*.03*length(tp.xz); }`+pushV};
 const leafMat=terrainMat(leafDef), leafNear=terrainMat({...leafDef,color:nearCut,vpars:leafDef.vpars+'varying float vSol;\n',pars:leafDef.pars+'varying float vSol;\n',vertex:leafDef.vertex+'\n  vSol=stm.w;'}); leafNear.defines={SOLIDCUT:'',NEARCUT:'',NEARL:'1.7'}; leafNear.alphaToCoverage=true; // the second one only for plants around the camera
 // waves around the car: height and foam, filled in by the simulation
 const WN=mobile?96:128, hWD=new Uint16Array(WN*WN*2), hWT=new THREE.DataTexture(hWD,WN,WN,THREE.RGFormat,THREE.HalfFloatType), wU=new THREE.Vector4(0,0,1,0); hWT.wrapS=hWT.wrapT=THREE.RepeatWrapping;hWT.minFilter=hWT.magFilter=THREE.LinearFilter;hWT.needsUpdate=true; U.uWH={value:hWT};U.uWO={value:wU};
