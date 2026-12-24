@@ -1,0 +1,17 @@
+// Handbrake button, camera cycle, interface that hides when idle, seat setting in the cockpit
+const { check, main } = require('../harness');
+main(() => check({ width: 390, height: 760 }, async ({ p, expect, log }) => {
+  await p.evaluate(() => document.getElementById('go').click()); await p.addStyleTag({ content: '#pedals #hand{display:grid!important}' });
+  const hand = () => p.evaluate(() => { buggy.tick(1 / 60); return buggy.input.hand; }), at = await p.evaluate(() => { const r = document.getElementById('hand').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+  await p.mouse.move(...at); await p.mouse.down(); const on = await hand(); await p.mouse.up(); const off = await hand();
+  log('handbrake', on, off); expect(on && !off, 'the handbrake button does not press and release');
+  const seen = [], full = []; for (let i = 0; i < 5; i++) { await p.keyboard.press('KeyC'); const [t, f] = await p.evaluate(() => { buggy.tick(1 / 60); return [document.getElementById('bCam').title, !!buggy.cab.hi?.visible]; }); seen.push(t); if (f) full.push(t); }
+  log(seen.join(' | ')); expect(new Set(seen).size === 5, 'the camera button does not go through five views'); expect(full.length === 1 && /кабин/.test(full[0]), 'the detailed cabin must show only in the cockpit view');
+  await p.evaluate(() => { for (let j = 0; j < 330; j++) buggy.tick(1 / 60); }); const idle = await p.evaluate(() => document.getElementById('ui').classList.contains('idle'));
+  await p.mouse.move(200, 300); await p.mouse.down(); await p.mouse.move(215, 300, { steps: 3 }); await p.mouse.up(); const back = await p.evaluate(() => !document.getElementById('ui').classList.contains('idle'));
+  log('idle', idle, 'back', back); expect(idle, 'the interface does not hide'); expect(back, 'a touch does not bring the interface back');
+  await p.evaluate(() => { buggy.setCam(4); buggy.tick(1 / 60); }); const seat = () => p.evaluate(() => [buggy.OPT.cab.f, buggy.OPT.cab.h, buggy.OPT.chase.d]);
+  const drag = async (dx, dy) => { await p.mouse.move(195, 250); await p.mouse.down({ button: 'middle' }); await p.mouse.move(195 + dx, 250 + dy, { steps: 12 }); await p.mouse.up({ button: 'middle' }); return seat(); };
+  const s0 = await seat(), s1 = await drag(80, 5), s2 = await drag(4, -70); log('seat', JSON.stringify([s0, s1, s2]));
+  expect(s1[0] > s0[0] && s1[1] === s0[1], 'a sideways drag must move the seat forward only'); expect(s2[1] > s1[1] && s2[0] === s1[0], 'an upward drag must raise the seat only'); expect(s2[2] === s0[2], 'the chase zoom changed from the cockpit');
+}));
