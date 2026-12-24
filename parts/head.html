@@ -133,6 +133,10 @@ input[type=range]:focus-visible{outline:3px solid #fff}
 .gr{display:grid;grid-template-columns:1fr 50px;align-items:center;gap:0 10px;min-height:44px}.gr input[type=range]{grid-column:1/3;grid-row:2}.gr output{grid-row:1;grid-column:2;text-align:right;font-weight:800;font-variant-numeric:tabular-nums}
 .gr.c{grid-template-columns:1fr 58px}.gr input[type=color]{width:58px;height:34px;padding:0;border:2px solid var(--sand);background:none;cursor:pointer}
 .act{display:flex;flex-wrap:wrap;gap:10px;margin-top:16px}#ui .act button{touch-action:manipulation;flex:1 1 auto;min-height:46px;padding:0 12px;background:#6d2611;font:inherit;font-weight:800}#ui .act .bake{flex:1 1 100%;background:var(--hot);color:var(--ink)}#ui .act button:disabled{opacity:.5}
+/* gamepad */
+#padMsg{position:absolute;left:50%;bottom:max(18px,3vh);max-width:min(90vw,560px);padding:9px 34px;background:var(--coal);color:#fde7c4;font-weight:800;text-align:center;-webkit-mask:var(--plate) 0 0/100% 100% no-repeat;mask:var(--plate) 0 0/100% 100% no-repeat;transform:translate(-50%,80px);opacity:0;visibility:hidden;transition:transform .4s,opacity .3s,visibility .3s;z-index:6}#padMsg.on{transform:translate(-50%,0);opacity:1;visibility:visible}
+#padBox{grid-column:1/-1}#padName{margin:4px 0 6px}#padKeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 34px;margin:0}#padKeys div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}#padKeys dt{opacity:.85}#padKeys dd{margin:0;font-weight:800;text-align:right}
+#ui.pad #sheet :focus{outline:3px solid #fff;outline-offset:2px}
 /* sound mixer */
 #sList{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;align-items:start}#sList h2{margin:14px 0 2px}@media(max-width:560px){#sList{grid-template-columns:minmax(0,1fr)}#tabs{gap:0}#ui #tabs button{padding:0 6px;font-size:12px}}
 .mr{display:grid;grid-template-columns:44px minmax(0,1fr) 38px 44px;align-items:center;gap:0 8px;padding:4px 0}.mr label{font-weight:inherit}.mr output{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mr>input[type=range]{grid-column:2/5}.mr .sp{grid-row:1/3}
@@ -173,9 +177,10 @@ input[type=range]:focus-visible{outline:3px solid #fff}
       <button class="row tg" id="o-zone" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22s7.500-7 7.500-12.500a7.500 7.500 0 0 0-15 0C4.500 15 12 22 12 22z"/><circle cx="12" cy="9.500" r="2.600"/></svg><span>Названия локаций</span><em></em></button>
       <button class="row tg" id="o-gauge" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.500 18a9.500 9.500 0 1 1 17 0M12 14.500l4-6"/><circle class="f" cx="12" cy="14.500" r="1.800"/></svg><span>Спидометр</span><em></em></button>
       <button class="row tg" id="o-lens" role="switch"><svg class="i" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3.500s5.500 6 5.500 10.500a5.500 5.500 0 0 1-11 0C6.500 9.500 12 3.500 12 3.500zM9.500 14.500a2.500 2.500 0 0 0 2.500 2.500"/></svg><span>Грязь и вода на камере</span><em></em></button>
-    </section></div></div>
+    </section><section id="padBox"><h2>Геймпад</h2><p id="padName"></p><dl id="padKeys"></dl></section></div></div>
     <div id="p-snd" role="tabpanel" aria-labelledby="t-snd"><div id="sList"></div><div id="sAct" class="act"><button id="sBake" class="bake">Сохранить в игру</button><button id="sReset">Сбросить всё</button></div></div>
     <div id="p-gfx" role="tabpanel" aria-labelledby="t-gfx"><div id="gZones" role="group" aria-label="Локация"></div><p id="gHint" aria-live="polite"></p><div id="gList"></div><div id="gAct" class="act"><button id="gBake" class="bake">Сохранить в игру</button><button id="gReset">Сбросить</button><button id="gCopy">Скопировать</button></div></div></div></div>
+  <div id="padMsg" role="status"></div>
   <div id="zone" role="status"><svg class="i" id="zIcon" viewBox="0 0 24 24"></svg><span id="zName"></span></div>
   <div id="trick" role="status"><div id="tStars"></div><div class="slab"><span id="tName"></span></div><div id="tRow"><b id="tVal"></b><b id="tPts"></b><b id="tMul"></b></div></div>
   <div id="stick" class="drive"><div id="knob"><svg class="i" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="2.4"/><path d="M3.3 11h6.4M14.3 11h6.4M12 14.4V21"/></svg></div></div>

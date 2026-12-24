@@ -63,7 +63,7 @@ function control(dt){
     const c1=sectI(Math.floor(z+15)).c,c2=sectI(Math.floor(z+35)).c,c3=sectI(Math.floor(z+55)).c,cur=Math.abs(c1-2*c2+c3)/400, goal=clamp(Math.sqrt(4.6/(cur+.006)),10,g.sm>.6?25:21)-Math.min(6,Math.abs(car.p.x-at(z).c)*.5);
     input.steer=clamp(a*3.4-car.w.y*.15,-1,1); input.gas=clamp((goal-sp)*.35+.25,0,1); input.brake=sp>goal+4?.5:0; input.hand=0; input.nitro=0;
     stuck=sp<1.5?stuck+dt:0; if(stuck>3){reset(z+4);snap=true;stuck=0} }
-  else { input.steer=clamp(touch.steer+(keys.l||0)-(keys.r||0),-1,1);input.gas=Math.max(touch.gas,touch.nitro,keys.u||0,keys.n||0);input.brake=Math.max(touch.brake,keys.d||0);input.hand=Math.max(keys.h||0,touch.hand);input.nitro=touch.nitro||keys.n||0; if(input.gas||input.brake||input.hand) parked=false; if(parked) input.hand=1;
+  else { input.steer=clamp(touch.steer+pad.steer+(keys.l||0)-(keys.r||0),-1,1);input.gas=Math.max(touch.gas,touch.nitro,pad.gas,pad.nitro,keys.u||0,keys.n||0);input.brake=Math.max(touch.brake,pad.brake,keys.d||0);input.hand=Math.max(keys.h||0,touch.hand,pad.hand);input.nitro=touch.nitro||pad.nitro||keys.n||0; if(input.gas||input.brake||input.hand) parked=false; if(parked) input.hand=1;
     stuck=eng.run&&Math.max(input.gas,input.brake)>.5&&car.v.length()<1.2?stuck+dt:0; if(stuck>2.5){reset(car.p.z+3);snap=true;stuck=0} }
   car.flip=(up.y<.35&&car.v.length()<4)?(car.flip||0)+dt:0; if(car.flip>1.6||!isFinite(car.p.x+car.q.w)||car.p.y<at(car.p.z).b-15){reset(isFinite(car.p.z)?car.p.z:0);snap=true}
 }
