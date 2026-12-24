@@ -40,7 +40,7 @@ let pageApi; async function bakeLook(){ const b=$('gBake'),say=(t,ms=2600)=>{b.t
 function buildGfx(){
   $('gList').innerHTML=GL.map(([t,...L])=>`<h2>${t}</h2>`+L.map(([k,n,a=0,b=100])=>k.endsWith('C')?`<label class="gr c" for="g-${k}"><span>${n}</span><input type="color" id="g-${k}"></label>`:`<label class="gr" for="g-${k}"><span>${n}</span><input type="range" id="g-${k}" min="${a}" max="${b}" step="${k=='tod'?.5:5}"><output></output></label>`).join('')).join('');
   for(const g of GL) for(const[k]of g.slice(1)){ const e=$('g-'+k); e.addEventListener('input',()=>{ if(k=='tod'){tod=((e.value/100*24+18)%24)/12*Math.PI;daylight(0);if(paused)pose(1/60)} else{setLook(k,k.endsWith('C')?e.value:+e.value); gfxChange(); scopeUI()} gfxSync(); }); e.addEventListener('change',saveOpt); }
-  $('gZones').innerHTML=ZB.map(n=>`<button>${n}</button>`).join(''); document.querySelectorAll('#gZones button').forEach((b,i)=>b.addEventListener('click',()=>{gScope=i-1;if(gScope>=0)gotoZone(gScope);gScope=i-1;scopeUI();gfxSync()}));
+  $('gZones').innerHTML=ZB.map(n=>`<button>${n}</button>`).join(''); document.querySelectorAll('#gZones button').forEach((b,i)=>b.addEventListener('click',()=>{const f=()=>{gScope=i-1;if(gScope>=0)gotoZone(gScope);gScope=i-1;scopeUI();gfxSync()};if(i&&typeOf(Math.floor(car.p.z/SEG))!=i-1)BRAND.wipe(f,{car:true});else f()}));
   $('gReset').addEventListener('click',()=>{if(gScope<0)LOOK=lookOf();else delete LOOK.z[gScope];keepLook();gfxChange();gfxSync();scopeUI();saveOpt()}); $('gBake').addEventListener('click',bakeLook);
   $('gCopy').addEventListener('click',async()=>{ const b=$('gCopy'),t=JSON.stringify(LOOK); let ok=true; try{await navigator.clipboard.writeText(t)}catch{ const a=document.createElement('textarea');a.value=t;document.body.append(a);a.select();try{ok=document.execCommand('copy')}catch{ok=false}a.remove() } b.textContent=ok?'Скопировано':'Не удалось'; setTimeout(()=>b.textContent='Скопировать',1600); });
   for(const k of['car','opt','gfx']) $('t-'+k).addEventListener('click',()=>tab(k));
@@ -48,7 +48,7 @@ function buildGfx(){
   tab('car'); }
 function buildMenu(){ buildGfx();
   $('mCars').innerHTML=SPECS.map((s,i)=>`<button class="carB" aria-label="${s.name}"><img alt="" src="${THUMB[i]||''}"><strong>${s.name}</strong><span class="sts">${bars(i)}</span></button>`).join('');
-  document.querySelectorAll('.carB').forEach((b,i)=>b.addEventListener('click',()=>pickCar(i)));
+  document.querySelectorAll('.carB').forEach((b,i)=>b.addEventListener('click',()=>{if(i!=carId)BRAND.wipe(()=>pickCar(i))}));
   for(const k of['mus','sfx','amb']){ const r=$('o-'+k),v=()=>{r.style.setProperty('--v',r.value+'%');r.nextElementSibling.textContent=r.value}; r.value=Math.round(OPT[k]*100);v();
     r.addEventListener('input',()=>{OPT[k]=r.value/100;v();volumes()}); r.addEventListener('change',()=>{saveOpt();if(!au?.on){muted=false;setSound(true)}if(k=='sfx')play('rock2',.8)}); }
   { const r=$('o-day'),v=()=>{r.style.setProperty('--v',r.value+'%');const m=dayRate?3.5/dayRate:0; r.nextElementSibling.textContent=!m?'стоп':m<9.5?m.toFixed(1).replace('.',',')+' мин':Math.round(m)+' мин'}; r.value=Math.round(OPT.day*100);v();
@@ -56,5 +56,5 @@ function buildMenu(){ buildGfx();
   for(const k of['fs','tricks','zone','gauge']){ const b=$('o-'+k),v=()=>b.setAttribute('aria-checked',!!OPT[k]); if(k=='fs'&&!canFull()){b.disabled=true;OPT.fs=false;$('fsNote').hidden=false} v();
     b.addEventListener('click',()=>{OPT[k]=!OPT[k];v();saveOpt();applyOpt(); if(k=='fs'){if(OPT.fs)fullscreen();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}); }
   click('bMenu',()=>menu(!$('menu').classList.contains('on')));$('mClose').addEventListener('click',()=>menu(false));$('menu').addEventListener('pointerdown',e=>{if(e.target==$('menu'))menu(false)});
-  $('cPrev').addEventListener('click',()=>pickCar(carId+2));$('cNext').addEventListener('click',()=>pickCar(carId+1)); $('menu').inert=true; showCar(); applyOpt(); }
+  $('cPrev').addEventListener('click',()=>BRAND.wipe(()=>pickCar(carId+2)));$('cNext').addEventListener('click',()=>BRAND.wipe(()=>pickCar(carId+1))); $('menu').inert=true; showCar(); applyOpt(); }
 

@@ -1,7 +1,7 @@
 // Handbrake button, camera cycle, interface that hides when idle, seat setting in the cockpit
 const { check, main } = require('../harness');
 main(() => check({ width: 390, height: 760 }, async ({ p, expect, log }) => {
-  await p.evaluate(() => document.getElementById('go').click()); await p.addStyleTag({ content: '#pedals #hand{display:grid!important}' });
+  await p.evaluate(() => document.getElementById('go').click()); await p.waitForFunction(() => !BRAND.busy && !document.getElementById('ui').classList.contains('demo')); await p.addStyleTag({ content: '#pedals #hand{display:grid!important}' });
   const hand = () => p.evaluate(() => { buggy.tick(1 / 60); return buggy.input.hand; }), at = await p.evaluate(() => { const r = document.getElementById('hand').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
   await p.mouse.move(...at); await p.mouse.down(); const on = await hand(); await p.mouse.up(); const off = await hand();
   log('handbrake', on, off); expect(on && !off, 'the handbrake button does not press and release');

@@ -46,8 +46,8 @@ let last=0,slow=0,frames=0,ready=false;
 function tick(dt){ gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); control(dt); car.hitRock=0; const n=Math.max(1,Math.ceil(dt*240)); for(let i=0;i<n;i++) step(dt/n); rebase(); heapStep(dt); tracks(dt); soilStep(dt); dirtStep(dt); giStep(); dustStep(dt); pressStep(dt); camera(dt); heightStep(); waveStep(dt); plantLod(); pose(dt); shadeStep(); hud(dt); idleStep(dt); sound(dt); }
 function frame(now){
   requestAnimationFrame(frame);
-  if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('load').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
-    if(n<7) return; ready=true; shadeAll(); cabWarm(); last=performance.now(); $('load').style.opacity=0; setTimeout(()=>$('load').remove(),900); }
+  if(!ready){ const c=Math.floor(car.p.z/CH); streamChunks(car.p.z,1,14); let n=0;for(let i=c-1;i<=c+5;i++)if(chunks.has(i))n++; $('ldT').textContent=`Готовим ущелье… ${Math.round(n/7*100)} %`;
+    if(n<7) return; ready=true; shadeAll(); cabWarm(); last=performance.now(); BRAND.wipe(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
   if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:2.5); mirrorStep(); R.render(scene,cam);
   // adaptive resolution

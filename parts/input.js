@@ -1,13 +1,13 @@
 /* ================= input ================= */
 const keys={}, touch={steer:0,gas:0,brake:0,nitro:0,hand:0}; let auto=saved.auto??true, demo=!saved.drive;
 function setAuto(v){auto=v;$('bAuto').setAttribute('aria-pressed',v)}
-function takeOver(){demo=false;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;if(!muted)setSound(true)}
+function takeOver(){demo=false;BRAND.rest();fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;if(!muted)setSound(true)}
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
 addEventListener('keydown',e=>{ if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
 const click=(id,fn)=>$(id).addEventListener('click',e=>{fn();e.currentTarget.blur()});
-click('go',takeOver);click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bRst',()=>{reset(car.p.z);snap=true});click('bSnd',()=>{muted=!!au?.on;setSound(!au?.on)});
+click('go',()=>{fullscreen();if(!muted)setSound(true);BRAND.wipe(takeOver,{car:true})});click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bRst',()=>BRAND.wipe(()=>{reset(car.p.z);snap=true}));click('bSnd',()=>{muted=!!au?.on;setSound(!au?.on)});
 for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','hand']]){const b=$(id),off=()=>{touch[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch[k]=1;b.classList.add('on');if(auto)setAuto(false)});
   for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,off)}

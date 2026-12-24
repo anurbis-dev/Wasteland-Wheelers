@@ -1,7 +1,7 @@
 // Opens index.html in headless Chromium with the frame loop stopped, so a check steps the game itself through window.buggy.
 const { chromium } = require('playwright'), fs = require('fs'), path = require('path');
 const root = path.join(__dirname, '..'), out = path.join(__dirname, 'out');
-const TYPES = { '.html': 'text/html', '.mp3': 'audio/mpeg' };
+const TYPES = { '.html': 'text/html', '.mp3': 'audio/mpeg', '.svg': 'image/svg+xml' };
 
 async function open({ seed = 12345, width = 1000, height = 562 } = {}) {
   fs.mkdirSync(out, { recursive: true });
@@ -23,7 +23,7 @@ async function open({ seed = 12345, width = 1000, height = 562 } = {}) {
     await p.goto('http://game.test/', { waitUntil: 'domcontentloaded' });
     await p.waitForFunction(() => document.getElementById('load') === null || window.buggy && buggy.chunks.size >= 7, null, { timeout: 90000 });
     await p.evaluate(() => { window.__manual = 1; });
-    await p.waitForTimeout(300);
+    await p.waitForTimeout(300); await p.waitForFunction(() => !BRAND.busy, null, { timeout: 20000 });
     await p.evaluate(() => { const l = document.getElementById('load'); if (l) l.style.display = 'none'; });
     return { p, errors, close: () => browser.close(), snap: async n => { await p.evaluate(() => buggy.render()); await p.screenshot({ path: path.join(out, n + '.png') }); } };
   } catch (e) { await browser.close(); throw e; }
