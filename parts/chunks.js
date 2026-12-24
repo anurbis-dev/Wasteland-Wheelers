@@ -124,7 +124,7 @@ function instanced(grp,geo,mat,list,ox,oy,z0,place,shadow,thr=.2,sun=null){ if(!
   const A=new Float32Array(list.length*4),im=new THREE.InstancedMesh(g,mat,list.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V(),s=V(),c=new THREE.Color();
   list.forEach((o,i)=>{ place(o,e,p,s); p.x-=ox;p.y-=oy;p.z-=z0; im.setMatrixAt(i,M.compose(p,q.setFromEuler(e),s)); if(o.tint) im.setColorAt(i,c.set(o.tint));
     if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); A.set([BE[0],BE[1],thr,o.g||0],i*4); });
-  g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.castShadow=im.receiveShadow=shadow; im.computeBoundingSphere(); grp.add(im); return im; }
+  g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.receiveShadow=im.userData.cast=shadow; /* cast: into the baked map, leafsh.js */ im.computeBoundingSphere(); grp.add(im); return im; }
 /* Plants of all chunks are drawn from shared pools: one per geometry and detail level. A chunk only keeps records (matrices, sun
    intervals, colours, bounding spheres); every few frames a pool is refilled with the plants the lens can actually see, nearest strips
    first. So a dense forest costs what is in the frame, not what has been built around it. */
@@ -137,26 +137,25 @@ function plants(geo,mat,list,ox,oy,z0,place,cast,thr,sun){ const n=list.length; 
     if(!o.sun){ if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); o.sun=[BE[0],BE[1]] } R_.A.set([o.sun[0],o.sun[1],thr,o.g||0],i*4);
     p.copy(B.center).applyMatrix4(M); R_.S.set([p.x,p.y,p.z,B.radius*Math.max(s.x,s.y,s.z)*1.12+.2],i*4); });
   return R_; }
-function poolMesh(P,m,n,shadow){ // room for n plants
-  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(),G=shadow?P.sg??=weld([['position',P.geo.attributes.position.array,3]],P.geo.index.array):P.geo; for(const k in G.attributes) g.setAttribute(k,G.attributes[k]); g.setIndex(G.index);
+function poolMesh(P,m,n){ // room for n plants
+  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(),G=P.geo; for(const k in G.attributes) g.setAttribute(k,G.attributes[k]); g.setIndex(G.index);
   const dyn=(k)=>new THREE.InstancedBufferAttribute(new Float32Array(cap*k),k).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aux',dyn(4)); const o=new THREE.InstancedMesh(g,P.mat,0); o.instanceMatrix=dyn(16); o.instanceColor=dyn(3); o.cap=cap; o.renderOrder=P.thr<0?.3:.2; o.frustumCulled=false; o.matrixAutoUpdate=false;
-  if(shadow){ o.castShadow=true; o.onBeforeShadow=()=>{o.count=o.num}; o.onBeforeRender=()=>{o.count=0} } else o.receiveShadow=P.cast; // the casters are drawn into the shadow map only
+  o.receiveShadow=P.cast;
   if(m){ scene.remove(m); freeMesh(m) } scene.add(o); return o; }
-const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pL=new THREE.Matrix4(), pD=V();
+const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pD=V();
 /* Far plants that cannot be seen: the line of sight runs into a cliff at a bend or through a long stretch of forest. x, z, top: the plant */
 let veil=26; // metres of thicket nothing shows through
 function unseen(x,z,top){ const c=cam.position,dx=x-c.x,dz=z-c.z,L=Math.hypot(dx,dz),n=Math.ceil(L/7); let leaf=0; if(veil>1e8||c.y-at(c.z).b>7) return false;
   for(let i=1;i<n;i++){ const t=i/n,q=at(c.z+dz*t),d=c.x+dx*t-q.c,a=Math.abs(d),w=(d>0?q.l:q.r)+q.tw,y=c.y+(top-c.y)*t-q.b; if(a>w+4&&y<9) return true; if(a>8&&y<8&&q.f>.6&&(leaf+=L/n)>veil) return true }
   return false; }
-function poolFill(P){ const c=cam.position,e=pV.elements,l=pL.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
-    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,box=sunL.shadow.camera.right+PM,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
+function poolFill(P){ const c=cam.position,e=pV.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
+    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z>0?Math.max(z*K,Math.min(z,24)):z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
   P.p.copy(c);P.d.copy(pD);P.dirty=false; P.recs.sort((a,b)=>Math.abs(a.z-c.z)-Math.abs(b.z-c.z));
   for(const r of P.recs){ if(Math.abs(r.z-c.z)-42>hi) continue; const S=r.S,M=r.M,dx=r.ox-c.x,dy=r.oy-c.y,dz=r.z0-c.z;
     for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,Z=S[j+2]+dz,R=S[j+3]+PM*.4,ix=M[i*16+12]+dx,iz=M[i*16+14]+dz,D=Math.sqrt(ix*ix+iz*iz); if(D>hi||D<lo) continue;
       const w=-(e[2]*x+e[6]*y+e[10]*Z),vx=Math.abs(e[0]*x+e[4]*y+e[8]*Z),vy=Math.abs(e[1]*x+e[5]*y+e[9]*Z);
-      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i);
-      if(P.cast&&Math.abs(l[0]*x+l[4]*y+l[8]*Z+l[12])<box+R&&Math.abs(l[1]*x+l[5]*y+l[9]*Z+l[13])<box+R) sets[2].push(r,i); } }
-  ['near','far','sh'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n,q==2); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=m.num=n;
+      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i); } }
+  ['near','far'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=n;
     const T=m.instanceMatrix.array,A=m.geometry.attributes.aux.array,C=m.instanceColor.array;
     for(let i=0;i<n;i++){ const r=s[i*2],a=s[i*2+1],M=r.M,o=i*16,t=a*16; for(let v=0;v<16;v++) T[o+v]=M[t+v]; T[o+12]=M[t+12]+(r.ox-pB.x);T[o+13]=M[t+13]+(r.oy-pB.y);T[o+14]=M[t+14]+(r.z0-pB.z);
       for(let v=0;v<4;v++) A[i*4+v]=r.A[a*4+v]; A[i*4+2]=zf; for(let v=0;v<3;v++) C[i*3+v]=r.C[a*3+v]; }
@@ -165,7 +164,6 @@ let poolN=0;
 function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.matrixWorldInverse); cam.getWorldDirection(pD); poolN++;
   // the shared origin moves rarely, so the numbers in the buffers stay exactly the same from one refill to the next
   let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
-  { const L=sunL.shadow.camera; pL.lookAt(sunL.position,sunL.target.position,UP).setPosition(0,0,0).transpose(); const t=pL.elements,x=c.x-sunL.target.position.x,y=c.y-sunL.target.position.y,z=c.z-sunL.target.position.z; pL.setPosition(t[0]*x+t[4]*y+t[8]*z,t[1]*x+t[5]*y+t[9]*z,0); }
   for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
   const z0=ci*CH, grp=new THREE.Group(), rocks=[], s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
@@ -346,7 +344,7 @@ const LOWD=mobile?22:30, TREED=mobile?34:46, MID=mobile?85:110;
 /* which version of the ground and cliff materials a strip needs; e: distance to it along the road, r: how far it is from the car shadow map */
 const lensR=(m,on,e,r)=>{const t=m.material; if(t===wallMat||t===wallNear||t===wallFar) m.material=on?wallNear:e>FARW?wallFar:wallMat; else if(t===rockMat||t===rockNear||t===rockFar) m.material=on?rockNear:e>FARW?rockFar:rockMat;
   else if(t===sandMat||t===sandMid||t===sandFar){ m.material=e>FARS&&r>0?sandFar:r>0?sandMid:sandMat; m.receiveShadow=m.material===sandMat } };
-function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.abs(m-car.p.z)-CH/2-reach,key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
+function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.min(Math.abs(m-car.p.z)-CH/2-reach,e-50),key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
   for(const f of c.falls){ // a sheet of water between the camera and the car is drawn after the glass and the dust, otherwise before them
     const d=f.userData, s=p=>Math.sign(p.x-d.x-d.t*clamp(p.z-d.z,-6,6)); f.renderOrder=s(cam.position)!=s(car.p)?8.5:2; }
   }

@@ -13,14 +13,18 @@ main(() => check({ seed: 5, width: 320, height: 200 }, async ({ p, log, expect }
     run('drive', 90); run('drive', 47); run('swipe', 9, .12); run('swipe', 14, -.2); b.setCam(4); run('cabin', 31); b.setCam(2); run('drone', 33);
     // far plants left out behind the thicket and the bends must not be missed in the picture
     const veil = v => { b.veil = v; for (const P of b.pools.values()) P.dirty = true; b.lod(); return grab(); }; b.goto(560); b.setCam(0); for (let i = 0; i < 20; i++) b.tick(1 / 60);
+    // the baked shadow map follows the drive and changes over gently: its weight never jumps by more than a frame's share
+    b.keys.u = 1; let last = b.U.uPk.value, step = 0; const n0 = b.ps.bakes; for (let i = 0; i < 150; i++) { b.tick(1 / 60); step = Math.max(step, Math.abs(b.U.uPk.value - last)); last = b.U.uPk.value; } b.keys.u = 0;
+    const shade = { bakes: b.ps.bakes - n0, step: +step.toFixed(3) };
     const x = veil(1e9), y = veil(26); let d = 0; for (let i = 0; i < x.length; i += 4) if (Math.abs(x[i + 1] - y[i + 1]) > 24) d++;
     // slow frames: first the detail distances shrink, the resolution stays; fast frames bring the detail back
     const res = b.dpr, run2 = (dt, sec) => { for (let t = 0; t < sec; t += dt) b.pace(dt); return [+b.load.toFixed(2), b.dpr === res]; };
     const pace = { smooth: run2(1 / 60, 5), slow: run2(1 / 40, 14), again: run2(1 / 60, 70) };
-    return { out, veiled: +(d / (W * H) * 100).toFixed(2), pace, gl: gl.getError() };
+    return { out, veiled: +(d / (W * H) * 100).toFixed(2), pace, shade, gl: gl.getError() };
   });
   for (const o of r.out) { log(JSON.stringify(o)); expect(o.missing < .3, o.name + ': plants missing from the frame'); expect(o.tri < 1.35e6, o.name + ': too many triangles'); }
   log('veiled', r.veiled, JSON.stringify(r.pace)); expect(r.veiled < .3, 'plants left out are visible');
   expect(r.pace.smooth[0] === 0 && r.pace.slow[0] === 1 && r.pace.again[0] === 0 && r.pace.slow[1] && r.pace.again[1], 'detail does not follow the frame time, or the resolution changed');
+  log(JSON.stringify(r.shade)); expect(r.shade.bakes > 1 && r.shade.step > 0 && r.shade.step < .06, 'plant shadows are not renewed smoothly');
   expect(!r.gl, 'GL error');
 }));

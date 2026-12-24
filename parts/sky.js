@@ -24,7 +24,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const U={uNr:{value:5},uNk:{value:5},uPj:{value:new THREE.Vector2(1,1)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uNr:{value:5},uNk:{value:5},uPj:{value:new THREE.Vector2(1,1)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -33,8 +33,16 @@ C.fog_pars_fragment=`#ifdef USE_FOG\nuniform float fogDensity;varying vec3 vFogW
 vec3 toneMapped(vec3 c){\n#ifdef TONE_MAPPING\nreturn toneMapping(c);\n#else\nreturn c;\n#endif\n}\n#endif`;
 C.fog_fragment=`#ifdef USE_FOG\n{float L=length(vFogW);vec3 D=vFogW/L;float q=fogDensity*L;float f=(1.-exp(-q*q))*clamp(1.-D.y*1.1,.25,1.);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(toneMapped(hazeCol(D)),1.)).rgb,f);}\n#endif`;
-// the shadow map eases into gBK (baked shade, set by each terrain material) before its border
-C.shadowmap_pars_fragment=`#ifndef HAS_BK\nfloat gBK=1.;\n#endif\n`+C.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );','vec2 sEd=abs(shadowCoord.xy-.5)*2.; return mix( gBK, mix(1.,shadow,shadowIntensity), frustumTest?1.-smoothstep(.55,.96,max(sEd.x,sEd.y)):0. );');
+// The shadow map holds the car only. Plants and rocks have a baked map of their own (leafsh.js), which sways with the wind and eases into gBK, the soft shade set by
+// each terrain material. Both maps see the sun as a parallel projection, so one matrix leads from the coordinates of one to the other.
+const leafSh=`#ifndef HAS_BK\nfloat gBK=1.;\n#endif\n#ifdef HAS_PS
+uniform highp sampler2DShadow uPs0,uPs1;uniform highp mat4 uPm0,uPm1;uniform float uPk,uPt;
+float psTap(highp sampler2DShadow t,vec3 c,float i){const float d=.45/PSN;c.xy=c.xy*.5+vec2(mod(i,2.),floor(i*.5+.01))*.5;return(texture(t,c+vec3(-d,-d*.4,0.))+texture(t,c+vec3(d*.4,-d,0.))+texture(t,c+vec3(d,d*.4,0.))+texture(t,c+vec3(-d*.4,d,0.)))*.25;}
+float psOne(highp sampler2DShadow t,highp mat4 m,vec3 s,float I,float far){vec3 c=(m*vec4(s,1.)).xyz;vec2 e=abs(c.xy-.5)*2.;float k=far*(1.-smoothstep(.66,.97,max(e.x,e.y)));if(k<=0.||c.z>=1.)return gBK;c.z-=.0005;
+  float i=floor(uPt);return mix(gBK,mix(1.,mix(psTap(t,c,i),psTap(t,c,i+1.),uPt-i),I),k);}
+float plantSh(vec3 s,float I){float f=1.-smoothstep(32.,49.,length(vViewPosition));return uPk<=0.?psOne(uPs0,uPm0,s,I,f):uPk>=1.?psOne(uPs1,uPm1,s,I,f):mix(psOne(uPs0,uPm0,s,I,f),psOne(uPs1,uPm1,s,I,f),uPk);}
+#else\nfloat plantSh(vec3 s,float I){return gBK;}\n#endif\n`.replace('PSN',mobile?'1024.':'1536.');
+C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );','vec2 sEd=abs(shadowCoord.xy-.5)*2.; return plantSh(shadowCoord.xyz,shadowIntensity)*mix( 1., mix(1.,shadow,shadowIntensity), frustumTest?1.-smoothstep(.55,.96,max(sEd.x,sEd.y)):0. );').replace('float getShadow(',leafSh+'float getShadow(');
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:U,
   vertexShader:`varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
   fragmentShader:`varying vec3 d;uniform sampler2D uN;uniform vec3 uZe,uMd,uAC;uniform float uNi,uT;${hazeFn}
@@ -99,6 +107,7 @@ let gfxAt=1e9; function gfxZone(force){ const z=car.p.z; if(!force&&Math.abs(z-g
 /* ================= terrain materials ================= */
 const litPars=`
 #define HAS_BK
+#define HAS_PS
 float gBK=1.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;float s=texture2D(uShT,u).r,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}

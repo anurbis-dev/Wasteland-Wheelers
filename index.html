@@ -444,7 +444,7 @@ const giVert=`uniform sampler2D uGL;uniform highp sampler3D uG1,uG2;varying vec4
 void giAt(vec3 P){float k=(P.z*.1+.5)/64.;vec4 l=texture(uGL,vec2(k,.5));vec3 c=vec3(((clamp((P.x-l.x)/max(l.y,1.),-1.,1.)*.5+.5)*4.+.5)/5.,(sqrt(clamp((P.y-l.z)/24.,0.,1.))*2.+.5)/3.,k);vG1=texture(uG1,c);vG2=texture(uG2,c).xyz;}\n`;
 const giFrag=`uniform vec3 uGiC;varying vec4 vG1;varying vec3 vG2;
 vec3 bounce(vec3 n){return mix(vG1.rgb,vec3(dot(vG1.rgb,vec3(.33))),.16)*max(0.,1.+2.*dot(vG2,normalize(n*mat3(viewMatrix))))*uGiC;}\n`;
-const U={uNr:{value:5},uNk:{value:5},uPj:{value:new THREE.Vector2(1,1)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
+const PSR=30, U={uPs0:{value:null},uPs1:{value:null},uPm0:{value:new THREE.Matrix4()},uPm1:{value:new THREE.Matrix4()},uPk:{value:0},uPt:{value:0},uNr:{value:5},uNk:{value:5},uPj:{value:new THREE.Vector2(1,1)},uCr:{value:[0,1,2,3].map(()=>new THREE.Vector4())},uShT:{value:shT},uShO:{value:V(0,0,1/(SHN*SHC))},uGK:{value:new THREE.Vector4(1,1,1,1)},uGiC:col(),uFd:{value:.0052},uKp:vec(),uKf:vec(),uKu:vec(),uKs:{value:V(1,2.4,.74)},uDr:{value:new THREE.Vector4(.12,.25,0,0)},uDw:{value:0},uBh:{value:new THREE.Vector2(.42,1.75)},uCb:{value:new THREE.Vector4()},uCw:{value:new THREE.Vector4()},uWp:{value:new THREE.Vector4()},uWu:vec(),uWa:{value:new THREE.Vector4(0,0,0,1)},uWg:{value:0},uWz:vec(),uGL:{value:giL},uG1:{value:gi1},uG2:{value:gi2},uTp:vec(),uTk:{value:0},uN:{value:NT},uT:{value:0},uTh:{value:.6},uSd:vec(),uMd:vec(),uHA:col(),uHS:col(),uZe:col(),uSC:col(),uAC:col(),uHm:col(),uNi:{value:0},uHp:vec(),uHd:vec(),uHi:{value:0},uCar:{value:1},uCamb:{value:1}};
 const hazeFn=`uniform vec3 uSd,uHA,uHS;vec3 hazeCol(vec3 d){float s=max(dot(d,uSd),0.);return mix(uHA,uHS,s*s*s)+uHS*pow(s,24.)*.45;}`;
 const C=THREE.ShaderChunk;
 C.fog_pars_vertex=`#ifdef USE_FOG\nvarying vec3 vFogW;\n#endif`;
@@ -453,8 +453,16 @@ C.fog_pars_fragment=`#ifdef USE_FOG\nuniform float fogDensity;varying vec3 vFogW
 vec3 toneMapped(vec3 c){\n#ifdef TONE_MAPPING\nreturn toneMapping(c);\n#else\nreturn c;\n#endif\n}\n#endif`;
 C.fog_fragment=`#ifdef USE_FOG\n{float L=length(vFogW);vec3 D=vFogW/L;float q=fogDensity*L;float f=(1.-exp(-q*q))*clamp(1.-D.y*1.1,.25,1.);
 gl_FragColor.rgb=mix(gl_FragColor.rgb,linearToOutputTexel(vec4(toneMapped(hazeCol(D)),1.)).rgb,f);}\n#endif`;
-// the shadow map eases into gBK (baked shade, set by each terrain material) before its border
-C.shadowmap_pars_fragment=`#ifndef HAS_BK\nfloat gBK=1.;\n#endif\n`+C.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );','vec2 sEd=abs(shadowCoord.xy-.5)*2.; return mix( gBK, mix(1.,shadow,shadowIntensity), frustumTest?1.-smoothstep(.55,.96,max(sEd.x,sEd.y)):0. );');
+// The shadow map holds the car only. Plants and rocks have a baked map of their own (leafsh.js), which sways with the wind and eases into gBK, the soft shade set by
+// each terrain material. Both maps see the sun as a parallel projection, so one matrix leads from the coordinates of one to the other.
+const leafSh=`#ifndef HAS_BK\nfloat gBK=1.;\n#endif\n#ifdef HAS_PS
+uniform highp sampler2DShadow uPs0,uPs1;uniform highp mat4 uPm0,uPm1;uniform float uPk,uPt;
+float psTap(highp sampler2DShadow t,vec3 c,float i){const float d=.45/PSN;c.xy=c.xy*.5+vec2(mod(i,2.),floor(i*.5+.01))*.5;return(texture(t,c+vec3(-d,-d*.4,0.))+texture(t,c+vec3(d*.4,-d,0.))+texture(t,c+vec3(d,d*.4,0.))+texture(t,c+vec3(-d*.4,d,0.)))*.25;}
+float psOne(highp sampler2DShadow t,highp mat4 m,vec3 s,float I,float far){vec3 c=(m*vec4(s,1.)).xyz;vec2 e=abs(c.xy-.5)*2.;float k=far*(1.-smoothstep(.66,.97,max(e.x,e.y)));if(k<=0.||c.z>=1.)return gBK;c.z-=.0005;
+  float i=floor(uPt);return mix(gBK,mix(1.,mix(psTap(t,c,i),psTap(t,c,i+1.),uPt-i),I),k);}
+float plantSh(vec3 s,float I){float f=1.-smoothstep(32.,49.,length(vViewPosition));return uPk<=0.?psOne(uPs0,uPm0,s,I,f):uPk>=1.?psOne(uPs1,uPm1,s,I,f):mix(psOne(uPs0,uPm0,s,I,f),psOne(uPs1,uPm1,s,I,f),uPk);}
+#else\nfloat plantSh(vec3 s,float I){return gBK;}\n#endif\n`.replace('PSN',mobile?'1024.':'1536.');
+C.shadowmap_pars_fragment=C.shadowmap_pars_fragment.replace('return mix( 1.0, shadow, shadowIntensity );','vec2 sEd=abs(shadowCoord.xy-.5)*2.; return plantSh(shadowCoord.xyz,shadowIntensity)*mix( 1., mix(1.,shadow,shadowIntensity), frustumTest?1.-smoothstep(.55,.96,max(sEd.x,sEd.y)):0. );').replace('float getShadow(',leafSh+'float getShadow(');
 const skyMat=new THREE.ShaderMaterial({side:THREE.BackSide,depthWrite:false,fog:false,uniforms:U,
   vertexShader:`varying vec3 d;void main(){d=position;vec4 p=projectionMatrix*mat4(mat3(viewMatrix))*vec4(position,1.);gl_Position=p.xyww;}`,
   fragmentShader:`varying vec3 d;uniform sampler2D uN;uniform vec3 uZe,uMd,uAC;uniform float uNi,uT;${hazeFn}
@@ -519,6 +527,7 @@ let gfxAt=1e9; function gfxZone(force){ const z=car.p.z; if(!force&&Math.abs(z-g
 /* ================= terrain materials ================= */
 const litPars=`
 #define HAS_BK
+#define HAS_PS
 float gBK=1.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;float s=texture2D(uShT,u).r,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
@@ -829,7 +838,7 @@ function instanced(grp,geo,mat,list,ox,oy,z0,place,shadow,thr=.2,sun=null){ if(!
   const A=new Float32Array(list.length*4),im=new THREE.InstancedMesh(g,mat,list.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V(),s=V(),c=new THREE.Color();
   list.forEach((o,i)=>{ place(o,e,p,s); p.x-=ox;p.y-=oy;p.z-=z0; im.setMatrixAt(i,M.compose(p,q.setFromEuler(e),s)); if(o.tint) im.setColorAt(i,c.set(o.tint));
     if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); A.set([BE[0],BE[1],thr,o.g||0],i*4); });
-  g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.castShadow=im.receiveShadow=shadow; im.computeBoundingSphere(); grp.add(im); return im; }
+  g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.receiveShadow=im.userData.cast=shadow; /* cast: into the baked map, leafsh.js */ im.computeBoundingSphere(); grp.add(im); return im; }
 /* Plants of all chunks are drawn from shared pools: one per geometry and detail level. A chunk only keeps records (matrices, sun
    intervals, colours, bounding spheres); every few frames a pool is refilled with the plants the lens can actually see, nearest strips
    first. So a dense forest costs what is in the frame, not what has been built around it. */
@@ -842,26 +851,25 @@ function plants(geo,mat,list,ox,oy,z0,place,cast,thr,sun){ const n=list.length; 
     if(!o.sun){ if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); o.sun=[BE[0],BE[1]] } R_.A.set([o.sun[0],o.sun[1],thr,o.g||0],i*4);
     p.copy(B.center).applyMatrix4(M); R_.S.set([p.x,p.y,p.z,B.radius*Math.max(s.x,s.y,s.z)*1.12+.2],i*4); });
   return R_; }
-function poolMesh(P,m,n,shadow){ // room for n plants
-  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(),G=shadow?P.sg??=weld([['position',P.geo.attributes.position.array,3]],P.geo.index.array):P.geo; for(const k in G.attributes) g.setAttribute(k,G.attributes[k]); g.setIndex(G.index);
+function poolMesh(P,m,n){ // room for n plants
+  if(m&&m.cap>=n) return m; let cap=m?m.cap:16; while(cap<n) cap*=2; const g=new THREE.BufferGeometry(),G=P.geo; for(const k in G.attributes) g.setAttribute(k,G.attributes[k]); g.setIndex(G.index);
   const dyn=(k)=>new THREE.InstancedBufferAttribute(new Float32Array(cap*k),k).setUsage(THREE.DynamicDrawUsage); g.setAttribute('aux',dyn(4)); const o=new THREE.InstancedMesh(g,P.mat,0); o.instanceMatrix=dyn(16); o.instanceColor=dyn(3); o.cap=cap; o.renderOrder=P.thr<0?.3:.2; o.frustumCulled=false; o.matrixAutoUpdate=false;
-  if(shadow){ o.castShadow=true; o.onBeforeShadow=()=>{o.count=o.num}; o.onBeforeRender=()=>{o.count=0} } else o.receiveShadow=P.cast; // the casters are drawn into the shadow map only
+  o.receiveShadow=P.cast;
   if(m){ scene.remove(m); freeMesh(m) } scene.add(o); return o; }
-const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pL=new THREE.Matrix4(), pD=V();
+const pB=V(0,0,0), pF={n:new Int32Array(3),R:[[],[],[]]}, pV=new THREE.Matrix4(), pD=V();
 /* Far plants that cannot be seen: the line of sight runs into a cliff at a bend or through a long stretch of forest. x, z, top: the plant */
 let veil=26; // metres of thicket nothing shows through
 function unseen(x,z,top){ const c=cam.position,dx=x-c.x,dz=z-c.z,L=Math.hypot(dx,dz),n=Math.ceil(L/7); let leaf=0; if(veil>1e8||c.y-at(c.z).b>7) return false;
   for(let i=1;i<n;i++){ const t=i/n,q=at(c.z+dz*t),d=c.x+dx*t-q.c,a=Math.abs(d),w=(d>0?q.l:q.r)+q.tw,y=c.y+(top-c.y)*t-q.b; if(a>w+4&&y<9) return true; if(a>8&&y<8&&q.f>.6&&(leaf+=L/n)>veil) return true }
   return false; }
-function poolFill(P){ const c=cam.position,e=pV.elements,l=pL.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
-    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,box=sunL.shadow.camera.right+PM,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
+function poolFill(P){ const c=cam.position,e=pV.elements,z=P.thr, tx=1/cam.projectionMatrix.elements[0]+.13,ty=1/cam.projectionMatrix.elements[5]+.13+Math.abs(cam.projectionMatrix.elements[9])/cam.projectionMatrix.elements[5],
+    qx=Math.hypot(1,tx),qy=Math.hypot(1,ty),lens=P.mat===leafMat,K=1-.4*load,zf=z>400?500+(z-500)*K:z>0?Math.max(z*K,Math.min(z,24)):z*K,lo=z<0?-zf*.99-PM:-1,hi=z>400?zf-500+PM:z>0?zf+PM:1e9,mir=camMode==4,sets=pF.R; for(const s of sets) s.length=0;
   P.p.copy(c);P.d.copy(pD);P.dirty=false; P.recs.sort((a,b)=>Math.abs(a.z-c.z)-Math.abs(b.z-c.z));
   for(const r of P.recs){ if(Math.abs(r.z-c.z)-42>hi) continue; const S=r.S,M=r.M,dx=r.ox-c.x,dy=r.oy-c.y,dz=r.z0-c.z;
     for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,Z=S[j+2]+dz,R=S[j+3]+PM*.4,ix=M[i*16+12]+dx,iz=M[i*16+14]+dz,D=Math.sqrt(ix*ix+iz*iz); if(D>hi||D<lo) continue;
       const w=-(e[2]*x+e[6]*y+e[10]*Z),vx=Math.abs(e[0]*x+e[4]*y+e[8]*Z),vy=Math.abs(e[1]*x+e[5]*y+e[9]*Z);
-      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i);
-      if(P.cast&&Math.abs(l[0]*x+l[4]*y+l[8]*Z+l[12])<box+R&&Math.abs(l[1]*x+l[5]*y+l[9]*Z+l[13])<box+R) sets[2].push(r,i); } }
-  ['near','far','sh'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n,q==2); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=m.num=n;
+      if(((w>-R&&vx<w*tx+R*qx&&vy<w*ty+R*qy)||(mir&&w<R&&D<60))&&!(D>36&&z<=0&&unseen(ix+c.x,iz+c.z,y+R+c.y))) sets[lens&&D-R<8?0:1].push(r,i); } }
+  ['near','far'].forEach((k,q)=>{ const s=sets[q],n=s.length/2; let m=P[k]; if(!n){ if(m) m.visible=false; return } m=P[k]=poolMesh(P,m,n); if(q==0){m.material=leafNear;m.renderOrder=.1} m.visible=true; m.count=n;
     const T=m.instanceMatrix.array,A=m.geometry.attributes.aux.array,C=m.instanceColor.array;
     for(let i=0;i<n;i++){ const r=s[i*2],a=s[i*2+1],M=r.M,o=i*16,t=a*16; for(let v=0;v<16;v++) T[o+v]=M[t+v]; T[o+12]=M[t+12]+(r.ox-pB.x);T[o+13]=M[t+13]+(r.oy-pB.y);T[o+14]=M[t+14]+(r.z0-pB.z);
       for(let v=0;v<4;v++) A[i*4+v]=r.A[a*4+v]; A[i*4+2]=zf; for(let v=0;v<3;v++) C[i*3+v]=r.C[a*3+v]; }
@@ -870,7 +878,6 @@ let poolN=0;
 function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.matrixWorldInverse); cam.getWorldDirection(pD); poolN++;
   // the shared origin moves rarely, so the numbers in the buffers stay exactly the same from one refill to the next
   let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
-  { const L=sunL.shadow.camera; pL.lookAt(sunL.position,sunL.target.position,UP).setPosition(0,0,0).transpose(); const t=pL.elements,x=c.x-sunL.target.position.x,y=c.y-sunL.target.position.y,z=c.z-sunL.target.position.z; pL.setPosition(t[0]*x+t[4]*y+t[8]*z,t[1]*x+t[5]*y+t[9]*z,0); }
   for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
   const z0=ci*CH, grp=new THREE.Group(), rocks=[], s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
@@ -1051,7 +1058,7 @@ const LOWD=mobile?22:30, TREED=mobile?34:46, MID=mobile?85:110;
 /* which version of the ground and cliff materials a strip needs; e: distance to it along the road, r: how far it is from the car shadow map */
 const lensR=(m,on,e,r)=>{const t=m.material; if(t===wallMat||t===wallNear||t===wallFar) m.material=on?wallNear:e>FARW?wallFar:wallMat; else if(t===rockMat||t===rockNear||t===rockFar) m.material=on?rockNear:e>FARW?rockFar:rockMat;
   else if(t===sandMat||t===sandMid||t===sandFar){ m.material=e>FARS&&r>0?sandFar:r>0?sandMid:sandMat; m.receiveShadow=m.material===sandMat } };
-function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.abs(m-car.p.z)-CH/2-reach,key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
+function plantLod(){ const z=cam.position.z; U.uNr.value=clamp(cam.position.distanceTo(car.p)-1.4,1.6,6.5); U.uNk.value=Math.max(U.uNr.value,camMode==0?cam.position.distanceTo(car.p)-spec.half[1]-.6:0); U.uPj.value.set(cam.projectionMatrix.elements[0],cam.projectionMatrix.elements[5]); const reach=Math.min(70,11*GV.shR/Math.max(.07,sunV.y))+3; for(const[k,c]of chunks){const u=c.grp.userData; const nr=Math.abs((k+.5)*CH-z)<CH/2+(camMode==0?16:8); { const m=(k+.5)*CH,e=Math.abs(m-z)-CH/2,r=Math.min(Math.abs(m-car.p.z)-CH/2-reach,e-50),key=nr?1:e>FARW?2:e>FARS?3:4,k2=key*2+(r>0); if(k2!==c.lv){c.lv=k2;for(const o of c.grp.children)lensR(o,nr,e,r)} } if(!u.turf) continue; grassLod(u.turf,z);
   for(const f of c.falls){ // a sheet of water between the camera and the car is drawn after the glass and the dust, otherwise before them
     const d=f.userData, s=p=>Math.sign(p.x-d.x-d.t*clamp(p.z-d.z,-6,6)); f.renderOrder=s(cam.position)!=s(car.p)?8.5:2; }
   }
@@ -1061,6 +1068,41 @@ const near=[];                    // rocks close to the car, refreshed every fra
 function gatherRocks(x,z){ near.length=0; const c=Math.floor(z/CH); for(let i=c-1;i<=c+1;i++){const k=chunks.get(i); if(k) for(const o of k.rocks) if(Math.abs(o.x-x)<6&&Math.abs(o.z-z)<6) near.push(o);} }
 let onRock=0;
 function surf(x,z){ let y=groundAt(x,z); for(const o of near) if(o.kind==1){const dx=x-o.x,dz=z-o.z,q=(dx*dx+dz*dz)/(o.r*o.r*.9); if(q<1){const h=o.y+o.h*.92*Math.sqrt(1-q);if(h>y+.03){y=h;onRock=o.h}}} return y; }
+
+/* ================= shadows of plants and rocks =================
+   They stand still, so their shadows are not drawn every frame. A map of a wide area ahead of the camera is baked bit by bit
+   into a spare texture and then cross-fades with the one in use; a new one is started when the camera or the sun has
+   moved on. The texture holds four moments of the plants swaying in the wind, side by side; they are played forth and back, blending. The per-frame shadow map is left to the car. Near the rim and in the distance the map eases into the soft shade blobs. */
+const PSB=mobile?1024:1536, PSV=[-.95,-.32,.32,.95], psRT=[0,1].map(()=>{ const t=new THREE.WebGLRenderTarget(PSB*2,PSB*2,{minFilter:THREE.NearestFilter,magFilter:THREE.NearestFilter,generateMipmaps:false}),d=t.depthTexture=new THREE.DepthTexture(PSB*2,PSB*2,THREE.UnsignedIntType); d.compareFunction=THREE.LessEqualCompare; d.minFilter=d.magFilter=THREE.LinearFilter; return t });
+const psC=new THREE.OrthographicCamera(-PSR,PSR,PSR,-PSR,1,190), psS=new THREE.Scene(), psM=[0,1].map(()=>new THREE.Matrix4()), psI=new THREE.Matrix4(), psH=new THREE.Matrix4().set(.5,0,0,.5,0,.5,0,.5,0,0,.5,.5,0,0,0,1);
+psS.matrixWorldAutoUpdate=false; const psRock=new THREE.MeshBasicMaterial({side:THREE.DoubleSide,colorWrite:false}), psLeaf=psRock.clone(), psP={value:0};
+// the same sway as in the leaf material (sky.js), at a given moment
+psLeaf.onBeforeCompile=s=>{ s.uniforms.uPh=psP; s.vertexShader='uniform float uPh;\n'+s.vertexShader.replace('#include <begin_vertex>',`#include <begin_vertex>
+  { vec3 ip=instanceMatrix[3].xyz,tp=transformed; float hh=max(tp.y,0.)+length(tp.xz)*.6,ph=(ip.x+ip.z)*.4908739+uPh; transformed.x+=sin(ph)*.012*hh*hh*.36; transformed.z+=cos(ph*.8)*.010*hh*hh*.36; transformed.y+=sin(ph*2.3+tp.x*2.)*.045*length(tp.xz); }`) };
+for(const t of psRT){ R.setRenderTarget(t);R.clear() } R.setRenderTarget(null); U.uPs0.value=psRT[0].depthTexture; U.uPs1.value=psRT[1].depthTexture;
+const ps={cur:0,fade:1,list:null,L:null,i:0,k:0,c:V(1e9,0,0),sun:V(),n:-1,bakes:0}, psW=V(), psA=V();
+function psFill(P){ // the plants of one kind whose shadow falls into the map
+  const e=psC.matrixWorldInverse.elements,X=PSR,c=ps.c,s=pF.R[2]; s.length=0;
+  for(const r of P.recs){ if(Math.abs(r.z-c.z)>100) continue; const S=r.S,dx=r.ox,dy=r.oy,dz=r.z0; for(let i=0;i<r.n;i++){ const j=i*4,x=S[j]+dx,y=S[j+1]+dy,z=S[j+2]+dz,R=S[j+3]; if(Math.hypot(x-c.x,z-c.z)<74+R&&Math.abs(e[0]*x+e[4]*y+e[8]*z+e[12])<X+R&&Math.abs(e[1]*x+e[5]*y+e[9]*z+e[13])<X+R) s.push(r,i) } }
+  const n=s.length/2; if(!n) return null; let m=P.sh;
+  if(!m||m.cap<n){ let cap=16; while(cap<n) cap*=2; if(m) freeMesh(m); const G=P.sg??=weld([['position',P.geo.attributes.position.array,3]],P.geo.index.array),g=new THREE.BufferGeometry(); g.setAttribute('position',G.attributes.position);g.setIndex(G.index);
+    m=P.sh=new THREE.InstancedMesh(g,psLeaf,0); m.instanceMatrix=new THREE.InstancedBufferAttribute(new Float32Array(cap*16),16).setUsage(THREE.DynamicDrawUsage); m.cap=cap; m.frustumCulled=false; m.matrixAutoUpdate=false }
+  const T=m.instanceMatrix.array; for(let i=0;i<n;i++){ const r=s[i*2],t=s[i*2+1]*16,o=i*16; for(let v=0;v<16;v++) T[o+v]=r.M[t+v]; T[o+12]+=r.ox-pB.x;T[o+13]+=r.oy-pB.y;T[o+14]+=r.z0-pB.z }
+  m.count=n; m.instanceMatrix.clearUpdateRanges();m.instanceMatrix.addUpdateRange(0,n*16);m.instanceMatrix.needsUpdate=true; m.position.copy(pB);m.updateMatrix();m.matrixWorld.copy(m.matrix); return m; }
+function psBegin(){ ps.c.copy(psW);ps.sun.copy(sunV);ps.i=ps.k=0;ps.bakes++; psC.position.copy(psW).addScaledVector(sunV,95); psC.lookAt(psW); psC.updateMatrixWorld();
+  { const q=2*PSR/PSB,e=psC.matrixWorldInverse.elements,o=e[12]%q,p=e[13]%q; psC.translateX(-o);psC.translateY(-p); psC.updateMatrixWorld() } // whole texels, so the leaves keep their outlines
+  psM[1-ps.cur].multiplyMatrices(psH,psC.projectionMatrix).multiply(psC.matrixWorldInverse);
+  ps.list=[...pools.values()].filter(P=>P.cast&&P.recs.length); const rocks=[]; for(const[k,c]of chunks) if(Math.abs((k+.5)*CH-psW.z)<95) for(const m of c.grp.children) if(m.isInstancedMesh&&m.userData.cast) rocks.push(m); ps.list.push(rocks); }
+function psDraw(L,k){ if(!L.length) return; const t=R.getRenderTarget(),a=R.autoClear; R.autoClear=false; R.setRenderTarget(psRT[1-ps.cur]); const T=psRT[1-ps.cur]; if(!ps.i&&!k) R.clear(); psS.children=L; const rock=L[0].material!==psLeaf; psS.overrideMaterial=rock?psRock:psLeaf;
+  T.viewport.set((k&1)*PSB,(k>>1)*PSB,PSB,PSB); R.setRenderTarget(T); psP.value=PSV[k]; R.render(psS,psC); T.viewport.set(0,0,PSB*2,PSB*2); psS.children=[]; R.setRenderTarget(t); R.autoClear=a; }
+function leafShadows(dt){ cam.getWorldDirection(psA); const l=Math.hypot(psA.x,psA.z)||1,k=Math.min(1,l*1.5)*15; psW.set(cam.position.x+psA.x/l*k,groundAt(cam.position.x+psA.x/l*k,cam.position.z+psA.z/l*k),cam.position.z+psA.z/l*k);
+  if(ps.fade<1) ps.fade=Math.min(1,ps.fade+dt/.4);
+  const away=ps.c.distanceTo(psW),jump=away>40||ps.sun.dot(sunV)<.98; let n=0; for(const[c,q]of chunks) if(Math.abs((c+.5)*CH-psW.z)<60) n+=c+1;
+  if(jump||!ps.list&&ps.fade>=1&&(away>4||ps.sun.dot(sunV)<.99996||n!==ps.n)){ ps.n=n; psBegin() }
+  if(ps.list){ const z=ps.list.length; do{ if(!ps.k){ const L=ps.list[ps.i]; if(Array.isArray(L)) ps.L=L; else{ const m=psFill(L); ps.L=m?[m]:[] } if(!ps.L.length&&!ps.i) ps.L=[psE] } // one plant kind at one moment per frame
+    psDraw(ps.L,ps.k); if(++ps.k>3||!ps.L.length){ ps.k=0;ps.i++ } }while(ps.i<z&&(jump||away>14)); if(ps.i>=z){ ps.list=null; ps.cur=1-ps.cur; ps.fade=jump?1:0 } }
+  U.uPt.value=1.5+1.499*Math.sin(U.uT.value*1.15); U.uPk.value=ps.cur?ps.fade:1-ps.fade; sunL.updateMatrixWorld();sunL.target.updateMatrixWorld();sunL.shadow.updateMatrices(sunL); psI.copy(sunL.shadow.matrix).invert(); U.uPm0.value.multiplyMatrices(psM[0],psI);U.uPm1.value.multiplyMatrices(psM[1],psI); }
+const psE=new THREE.Object3D();
 
 /* ================= global illumination =================
    A probe volume follows the canyon: every 10 m there are 5 probes across and 3 in height. Each probe casts
@@ -1177,7 +1219,7 @@ const carPatch=(m,soil)=>{const IN=soil==4; if(IN) soil=0; const GL=m.transparen
    .replace('#include <lights_physical_fragment>','#include <lights_physical_fragment>\n#ifdef USE_CLEARCOAT\nmaterial.clearcoat*=1.-.96*max(dM,mM);\n#endif')
    .replace('#include <opaque_fragment>',GL?`{float gF=pow(1.-abs(dot(normalize(vViewPosition),normal)),2.5);vec3 gS=totalSpecular*(1.-max(dM,mM))*2.4;float a0=max(diffuseColor.a,gF*.62),a1=a0+(1.-a0)*clamp(max(gS.r,max(gS.g,gS.b)),0.,.94);outgoingLight=(totalDiffuse*a0+gS)/max(a1,.02);diffuseColor.a=a1;}\n#include <opaque_fragment>`:'#include <opaque_fragment>')
    .replace('#include <metalnessmap_fragment>','#include <metalnessmap_fragment>\nmetalnessFactor*=1.-max(dM,mM);');
-  s.fragmentShader='uniform float uCar,uCamb;\n'+giFrag+s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse*=uCar;reflectedLight.directSpecular*=uCar;reflectedLight.indirectDiffuse*=uCamb*mix(.40,.92,vG1.a);{vec3 gt=mix(vec3(1.),1.25*vG1.rgb/(max(vG1.r,max(vG1.g,vG1.b))+.02),.42)*uCamb*mix(.40,1.,vG1.a);reflectedLight.indirectSpecular*=gt;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=gt;clearcoatSpecularDirect*=uCar;\n#endif\n}reflectedLight.indirectDiffuse+=material.diffuseColor*bounce(normal);\n'+(soil?'':IN?bodyLight.replace('un*.86','un*.45').replace('*.78','*.38'):bodyLight))};m.customProgramCacheKey=()=>'car'+(soil||0)+IN+!!GL+!!m.clearcoat;return m};
+  s.fragmentShader='#define HAS_PS\nuniform float uCar,uCamb;\n'+giFrag+s.fragmentShader.replace('#include <lights_fragment_end>','#include <lights_fragment_end>\nreflectedLight.directDiffuse*=uCar;reflectedLight.directSpecular*=uCar;reflectedLight.indirectDiffuse*=uCamb*mix(.40,.92,vG1.a);{vec3 gt=mix(vec3(1.),1.25*vG1.rgb/(max(vG1.r,max(vG1.g,vG1.b))+.02),.42)*uCamb*mix(.40,1.,vG1.a);reflectedLight.indirectSpecular*=gt;\n#ifdef USE_CLEARCOAT\nclearcoatSpecularIndirect*=gt;clearcoatSpecularDirect*=uCar;\n#endif\n}reflectedLight.indirectDiffuse+=material.diffuseColor*bounce(normal);\n'+(soil?'':IN?bodyLight.replace('un*.86','un*.45').replace('*.78','*.38'):bodyLight))};m.customProgramCacheKey=()=>'car'+(soil||0)+IN+!!GL+!!m.clearcoat;return m};
 const std=(o,soil)=>carPatch(new THREE.MeshStandardMaterial({flatShading:true,side:THREE.DoubleSide,vertexColors:true,...o}),soil);
 // paint: metal flakes under a glossy clear coat; bare metal parts are true metals
 const mats={paint:carPatch(new THREE.MeshPhysicalMaterial({flatShading:true,side:THREE.DoubleSide,vertexColors:true,metalness:.55,roughness:.46,clearcoat:1,clearcoatRoughness:.10})),dark:std({metalness:.35,roughness:.55}),copper:std({metalness:1,roughness:.27})};
@@ -2664,7 +2706,7 @@ const z0=saved.z||0; org.set(at(z0).c,at(z0).b,z0); trackM.position.copy(org);he
 setCar(saved.car??OPT.car); reset(z0); car.v.copy(V(0,0,14).applyQuaternion(car.q)); if(!demo){car.v.set(0,0,0);$('ui').classList.remove('demo')} setAuto(auto); setCam(camMode); soundIcon(); buildMenu();
 for(const w of car.wheels) w.om=car.v.length()/w.r;
 let last=0,slow=0,frames=0,ready=false;
-function tick(dt){ swapStep(dt); gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); control(dt); car.hitRock=0; const n=Math.max(1,Math.ceil(dt*240)); for(let i=0;i<n;i++) step(dt/n); rebase(); heapStep(dt); tracks(dt); soilStep(dt); dirtStep(dt); giStep(); dustStep(dt); pressStep(dt); camStep(dt); heightStep(); waveStep(dt); plantLod(); pose(dt); shadeStep(); hud(dt); idleStep(dt); sound(dt); }
+function tick(dt){ swapStep(dt); gfxZone(); daylight(dt); gatherRocks(car.p.x,car.p.z); control(dt); car.hitRock=0; const n=Math.max(1,Math.ceil(dt*240)); for(let i=0;i<n;i++) step(dt/n); rebase(); heapStep(dt); tracks(dt); soilStep(dt); dirtStep(dt); giStep(); dustStep(dt); pressStep(dt); camStep(dt); heightStep(); waveStep(dt); plantLod(); pose(dt); leafShadows(dt); shadeStep(); hud(dt); idleStep(dt); sound(dt); }
 /* When frames take too long, detailed plants and grass are first gradually drawn closer to the camera only. The resolution is the last
    resort: it goes down only if that was not enough and the game still runs below 36 fps, and it comes back if lowering it did not help.
    This runs before the frame is drawn, because resizing the canvas clears it. */
@@ -2679,10 +2721,10 @@ function frame(now){
     if(n<7) return; ready=true; shadeAll(); cabWarm(); SPECS.forEach((s,i)=>bodyOf(i)); last=performance.now(); BRAND.ready(()=>{$('load').remove();if(demo)BRAND.intro()}); }
   const raw=(now-last)/1000; last=now; if(raw<=0||window.__manual) return; const dt=Math.min(raw,.05);
   pace(raw);
-  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod()}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
+  if(paused){if(au?.on)ambience(0,0);if(gfxOpen){giStep();shadeStep();plantLod();leafShadows(raw)}}else tick(dt); streamChunks(car.p.z,fw.z>-.3?1:-1,paused&&gfxOpen?24:chunks.has(Math.floor(car.p.z/CH)+(fw.z>-.3?5:-5))?1:2.5); mirrorStep(); R.render(scene,cam);
 }
 document.addEventListener('visibilitychange',()=>{if(au?.on)document.hidden?au.A.suspend():au.A.resume()});
-window.buggy={pools,set veil(v){veil=v},pace,get dpr(){return dpr},get load(){return load},set load(v){load=v},swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
+window.buggy={pools,ps,set veil(v){veil=v},pace,get dpr(){return dpr},get load(){return load},set load(v){load=v},swap,swapTo,get cab(){return vis.cab},pickCar,look:(o,p)=>{orbit=o;orbitP=p;OPT.cab.o=o;OPT.cab.p=p},keys,touch,car,get spec(){return spec},setCar,archesOf,input,tick,R,scene,cam,setCam,reset,chunks,takeOver,stream:streamChunks,render:()=>{mirrorStep();mirrorStep(1);R.render(scene,cam)},shot:n=>{camMode=3;shot=n;shotT=99;snap=true},at,groundAt,typeOf,tunnelIn,lakeNear,streamsNear,waterLevel,lod:plantLod,lean,pose,wipe,camera,U,gw,craters,crater,groundInfo,slam,shade:shadeAll,dirt:bodyD,GV,get LOOK(){return LOOK},pageSource,gotoZone,gfxZone,gfxApply,litAt,clearance,archT,bakeSun,BE,D7,veg,beamU,hm,hT,wv,stamp,waveStep,room,camFree,get pull(){return pull},gfxRead,get vis(){return vis},puffs:du,time:t=>{tod=t*Math.PI;daylight(0);giAll()},goto:z=>{reset(z);snap=true;sect.clear();streamChunks(z,1,1e5)},giAll,sectI,soil:soilA,rimSoil:rimA,heap,trick,play,audio:()=>au,rpm:()=>[rpm,gear],OPT,get paused(){return paused},get score(){return score}};
 hot?.snapshot?.(()=>({seed:SEED,z:car.p.z,dist:maxZ,drive:!demo,auto,cam:camMode,tod,score,car:carId}));
 requestAnimationFrame(frame);
 }
