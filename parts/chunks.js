@@ -166,7 +166,7 @@ function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.
   let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
   for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
-  const z0=ci*CH, grp=new THREE.Group(), rocks=[], sink=[], s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
+  const z0=ci*CH, grp=new THREE.Group(), rocks=[], sink=[], stain=(x,z,a,b,h=1e6,y)=>{const g=groundAt(x,z),e=.6; sink.push(x,z,a,b,h,y===undefined?0:y-g,(groundAt(x+e,z)-groundAt(x-e,z))/2/e,(groundAt(x,z+e)-groundAt(x,z-e))/2/e)}, /* outline, half height and centre above the ground, slope of the ground: see shSink */ s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
   const fe=new Float32Array(17*11*2); const colD=(s,i)=>{const u=i/FC*2-1,e=1+.9*s.pl;return Math.sign(u)*Math.pow(Math.abs(u),e)*((u>0?s.l:s.r)+s.tw+1.2)};
   { // floor: heights with one border row on each side, normals from neighbours, sun intervals on a coarse lattice
     const W=FC+1,n=W*(ROWS+1),P=new Float32Array(n*3),N=new Float32Array(n*3),A=new Float32Array(n*4);
@@ -204,7 +204,7 @@ function* buildChunk(ci){
         k=th*(1+(.14+o.ro*.7)*n2(i*.9+o.sd,j*1.3+o.z)+.12*n2(i*2.1,j*2.7)+o.ro*.45*(h2(i*31+j,ci+17)-.5)),v=sp(sn)*k*ay; P.push(x+nx*v-ox,y+ny*v-oy,z+sp(cn)*k*az-z0); A.push(BE[0],BE[1],.55,s0.o*.5+2*s0.f); } };
     // rings that cross the ground leave their outline for the dark stain under the rock; near: only the closest one
     const foot=(n,near)=>{ let best=null,bd=1e9; for(let i=0,b=P.length/3-(n+1)*Q;i<=n;i++,b+=Q){ let x0=1e9,x1=-1e9,y0=1e9,y1=-1e9,z2=1e9,z1=-1e9; for(let j=0;j<Q;j++){const q=(b+j)*3;x0=Math.min(x0,P[q]);x1=Math.max(x1,P[q]);y0=Math.min(y0,P[q+1]);y1=Math.max(y1,P[q+1]);z2=Math.min(z2,P[q+2]);z1=Math.max(z1,P[q+2])}
-        const x=(x0+x1)/2+ox,z=(z2+z1)/2+z0,g=groundAt(x,z)-oy,e=[x,z,(x1-x0)/2,(z1-z2)/2]; if(near){const d=Math.abs((y0+y1)/2-g);if(d<bd){bd=d;best=e}} else if(y0<g+.3&&y1>g-.5&&Math.abs((y0+y1)/2-g)<1.2) sink.push(...e); } if(best&&bd<2.5) sink.push(...best); };
+        const x=(x0+x1)/2+ox,z=(z2+z1)/2+z0,g=groundAt(x,z)-oy,e=[x,z,(x1-x0)/2,(z1-z2)/2]; if(near){const d=Math.abs((y0+y1)/2-g);if(d<bd){bd=d;best=e}} else if(y0<g+.3&&y1>g-.5&&Math.abs((y0+y1)/2-g)<1.2) stain(...e); } if(best&&bd<2.5) stain(...best); };
     const tube=n=>{const b=P.length/3-(n+1)*Q; for(let i=0;i<n;i++)for(let j=0;j<Q;j++){const a=b+i*Q+j,d=b+i*Q+(j+1)%Q;I.push(a,d,a+Q,d,d+Q,a+Q)}};
     { const RS=32; for(let i=0;i<=RS;i++){ const t=i/RS,[x,y,z,u]=pt(t),a=pt(Math.max(0,t-.02)),b=pt(Math.min(1,t+.02)); let tx=b[0]-a[0],ty=b[1]-a[1];const tl=Math.hypot(tx,ty)||1;
         const foot=o.legs==1||o.legs==Math.sign(u)?1+.6*Math.pow(1-clamp((y-o.y0-o.e*u)/o.H,0,1),2.2):1, th=Math.max(.02,archT(o,u)*foot); if(i%2==0) bakeSun(x,y+th*o.ay+.8,z+1,D4,1.8); ring(x,y,z,ty/tl,-tx/tl,th,i,o.ay,o.az); } tube(RS); if(o.legs) foot(RS); }
@@ -318,8 +318,8 @@ function* buildChunk(ci){
     const cast=[],cs=(l,h,r,k,off=0)=>{for(const o of l) cast.push(o.x+Math.cos(o.a)*off*o.s,o.z-Math.sin(o.a)*off*o.s,h*o.s*(o.sy||1),r*o.s*(o.w||1),k)};
     vg.trees.forEach((t,v)=>cs(trees[v],t.top,t.R,t.k,t.off));cs(palms[0],6.6,3.0,.55,1.5);cs(palms[1],8.3,2.6,.58,.2);cs(palms[2],2.9,1.9,.62,.2);cs(bush,.4,1.15,.62);cs(broads,.5,1.2,.42);cs(ferns,.4,1.0,.38);
     for(const o of list) if(o.kind==2||o.kind==5) cast.push(o.x,o.z,o.h*.5,o.r*1.08,.8);
-    for(const o of list) if((o.kind==2||o.kind==5)&&o.r>.35){ const y=groundAt(o.x,o.z)-o.y-o.h*.25,q=1-(y/o.h)**2; if(q>.05){const R=o.r*Math.sqrt(q)*.95;sink.push(o.x,o.z,R,R)} }
-    for(let v=0;v<6;v++) for(const o of trees[v]){ const R=(.05+vg.trees[v].r0)*o.s*o.th; if(R>.22) sink.push(o.x,o.z,R,R) }
+    for(const o of list) if((o.kind==2||o.kind==5)&&o.r>.35){ const y=o.y+o.h*.25; if(Math.abs(y-groundAt(o.x,o.z))<o.h+.6) stain(o.x,o.z,o.r*.95,o.r*.95,o.h*.95,y) }
+    for(let v=0;v<6;v++) for(const o of trees[v]){ const R=(.05+vg.trees[v].r0)*o.s*o.th; if(R>.22) stain(o.x,o.z,R,R) }
     grp.userData={cast,turf,rec,sink};
     { // contact shade on the ground under stones, plants and along the cliffs
       const W=FC+1,p=flo.attributes.position.array,O=new Float32Array(W*(ROWS+1)), dab=(o,R,k)=>{ const X=o.x-ox,Z=o.z-z0; for(let j=Math.max(0,Math.ceil(Z-R)),e=Math.min(ROWS,Z+R);j<=e;j++){ const w=k*Math.min(1,j/2,(ROWS-j)/2),q=j*W; if(w>0) for(let i=0;i<=FC;i++){ const dx=p[(q+i)*3]-X; if(dx>R||dx<-R) continue; const d=1-(dx*dx+(j-Z)**2)/(R*R); if(d>0) O[q+i]=1-(1-O[q+i])*(1-w*d); } } };

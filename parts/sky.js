@@ -110,7 +110,7 @@ const litPars=`
 #define HAS_PS
 float gBK=1.,gSK=0.;uniform sampler2D uShT;uniform vec3 uShO,uKp,uKf,uKu,uKs;uniform vec4 uGK,uCr[4];uniform float uTh,uHi;uniform vec3 uHp,uHd,uTp;uniform float uTk;
 float bakedSh(vec3 P,float oc){vec2 u=(P.xz-uShO.xy)*uShO.z,e=abs(u-.5)*2.;vec2 t=texture2D(uShT,u).rg;float s=t.x,n=texture2D(uN,P.xz*.11).r*.6+texture2D(uN,P.xz*.43).b*.4;
-  gSK=smoothstep(.10,.80,t.y+(n-.5)*.9*smoothstep(0.,.3,t.y))*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark, ragged stain where something stands in the ground
+  gSK=smoothstep(0.,1.,t.y+(n-.5)*.55*smoothstep(0.,.5,t.y));gSK=gSK*mix(gSK,1.,.35)*(1.-smoothstep(.80,.98,max(e.x,e.y))); // dark stain with a wide soft edge where something stands in the ground
   s=clamp(s+(n-.5)*1.1*smoothstep(0.,.35,s)*(1.-s*.6),0.,1.);return 1.-min(1.,.80*uGK.z)*mix(min(1.,oc*.8),s,1.-smoothstep(.80,.98,max(e.x,e.y)));}
 float carAO(vec3 P){vec3 r=P-uKp;float y=dot(r,uKu)+uKs.z;vec2 q=vec2(abs(dot(r,cross(uKu,uKf)))-uKs.x,abs(dot(r,uKf))-uKs.y);if(max(q.x,q.y)>1.)return 0.;
   q+=.35;float d=length(max(q,0.))+min(max(q.x,q.y),0.);return (1.-smoothstep(-.5,.8,d))*smoothstep(-1.3,-.1,y)*(1.-smoothstep(.35,1.1,y))*min(1.,uGK.y);}
