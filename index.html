@@ -730,11 +730,11 @@ const rayMat=new THREE.ShaderMaterial({transparent:true,depthWrite:false,blendin
 const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0),fog:false});
 /* What lies under the water is the picture drawn so far (seeT), looked up along the bent ray and dimmed by its way through the water. aux.z says how
    murky the water is: 0 clear, .45 an oasis lake, 1 silt. The picture is taken once a frame, just before the first water surface; the mirrors
-   and water further than SEEF go without it and get a painted bed. uSee.x: the picture is there. uWh: wheel hubs and radii.
+   and water further than SEEF go without it and get a painted bed. uSee: x the picture is there, y how clear the rings around the car are, weaker at speed. uWh: wheel hubs and radii.
    uSm: the shadow map of the car, uSk: is it there, bias, map widths per metre, strength. */
 const SEEF=80, seeB=new THREE.Vector2(); let seeT=null, seeN=-1;
 U.uSeeT={value:null};U.uSee={value:new THREE.Vector4()};U.uWh={value:Array.from({length:6},()=>new THREE.Vector4())};U.uSm={value:null};U.uSmM={value:sunL.shadow.matrix};U.uSk={value:new THREE.Vector4()};
-function seeWater(_r,_s,c){ const q=U.uSee.value,m=sunL.shadow.map,b=sunL.shadow.camera; U.uSm.value=m?.texture??null; U.uSk.value.set(m?1:0,.0012,1/(b.right-b.left),sunL.shadow.intensity);
+function seeWater(_r,_s,c){ const q=U.uSee.value,m=sunL.shadow.map,b=sunL.shadow.camera; q.y=1-.8*sstep(2,9,Math.hypot(car.v.x,car.v.z)); U.uSm.value=m?.texture??null; U.uSk.value.set(m?1:0,.0012,1/(b.right-b.left),sunL.shadow.intensity);
   const g=this.geometry.boundingSphere; q.x=c===cam&&!R.getRenderTarget()&&g&&_a.copy(g.center).applyMatrix4(this.matrixWorld).distanceTo(c.position)<g.radius+SEEF?1:0; waterMat.uniformsNeedUpdate=true; /* all water shares one material */ if(!q.x||seeN===R.info.render.frame) return; seeN=R.info.render.frame;
   R.getDrawingBufferSize(seeB); if(!seeT||seeT.image.width!==seeB.x||seeT.image.height!==seeB.y){ seeT?.dispose(); seeT=new THREE.FramebufferTexture(seeB.x,seeB.y); seeT.minFilter=seeT.magFilter=THREE.LinearFilter; U.uSeeT.value=seeT }
   R.copyFramebufferToTexture(seeT); }
@@ -761,6 +761,10 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
     for(int i=0;i<12;i++){ float a=float(i)*2.39996,q=sqrt((float(i)+.5)/12.)*r*uSk.z; s+=step(c.z,unpackRGBAToDepth(texture2D(uSm,c.xy+vec2(cos(a),sin(a))*q))); } return mix(1.,s/12.,k*uSk.w); }
   // a ray against a box around the car (h: half sizes, y0: middle above the ground under the wheels): where it goes in and out
   vec2 hull(vec3 o,vec3 d,vec3 h,float y0){ vec3 a=cross(uKu,uKf); o-=uKp; vec3 O=vec3(dot(o,a),dot(o,uKu)+uKs.z-y0,dot(o,uKf)),D=vec3(dot(d,a),dot(d,uKu),dot(d,uKf)); D+=vec3(lessThan(abs(D),vec3(1e-4)))*2e-4; vec3 p=(-h-O)/D,q=(h-O)/D,m=min(p,q),M=max(p,q); return vec2(max(max(m.x,m.y),m.z),min(min(M.x,M.y),M.z)); }
+  // metres along the surface to the nearest wheel or the body where they stand in the water
+  float touch(){ vec3 a=normalize(vec3(uKu.y*uKf.z-uKu.z*uKf.y,0.,uKu.x*uKf.y-uKu.y*uKf.x)),f=vec3(-a.z,0.,a.x); float m=9.;
+    for(int i=0;i<6;i++){ vec4 q=uWh[i]; if(q.w<=0.)break; vec3 o=w-q.xyz; float c=q.w*q.w-o.y*o.y; if(c<=0.)continue; vec2 e=abs(vec2(dot(o,a),dot(o,f)))-vec2(q.w*.34,sqrt(c)); m=min(m,length(max(e,0.))+min(max(e.x,e.y),0.)); }
+    vec3 o=w-uKp; float y=o.y+uKs.z-uBh.x; if(y>0.&&y<uBh.y-uBh.x){ vec2 e=abs(vec2(dot(o,a),dot(o,f)))-uKs.xy*vec2(.86,.92)+.55; m=min(m,length(max(e,0.))+min(max(e.x,e.y),0.)-.55+.25*(1.-smoothstep(0.,.12,y))); } return m; }
   void main(){ if(vD.x+vH<-.02||cabD(w)<0.)discard; vec3 dv=w-cameraPosition;float L0=length(dv);vec3 V=dv/L0; float nearK=1.-smoothstep(20.,90.,L0);
     float churn=vD.z*exp(-vD.y*vD.y*.045);
     vec2 g=grad(w.xz*.033+vec2(uT*.010,uT*.006))*1.1+grad(w.zx*.085+vec2(-uT*.016,uT*.013))*.9*(.4+.6*nearK)+grad(w.xz*.27+vec2(uT*.03,-uT*.05))*(.35*nearK+churn*1.6);
@@ -797,6 +801,10 @@ const waterMat=new THREE.ShaderMaterial({transparent:true,side:THREE.DoubleSide,
     float nz=texture2D(uN,w.xz*.21+vec2(uT*.02,-uT*.013)).b, nw=texture2D(uN,w.xz*.06+vec2(-uT*.03,uT*.02)).r;
     float edge=smoothstep(.11,.0,abs(dp-.05-.05*sin(uT*.9+nw*9.)))*.9+smoothstep(.07,.0,abs(dp-.24-.07*sin(uT*.7+nw*12.)))*.55;
     float foam=clamp(edge*(1.-.55*fst)*smoothstep(.38,.62,nz),0.,1.); float wh=churn*smoothstep(.30,.62,nw*.6+nz*.45+churn*.22)+vD.z*smoothstep(.3,.9,ring)*.25; foam=clamp(foam+wh,0.,1.);
+    // a thin white line where the car touches the water, and fainter ones that keep running outwards from it and break up on the way
+    if(dC<8.){ float t=touch(); if(t<1.7){ t+=(nw-.5)*.22+(nz-.5)*.07; float u=t/.42-uT*.55,c=floor(u),x=abs(fract(u)-.5)*.42,wd=.022+.02*nz,aa=fwidth(t);
+      float ln=smoothstep(wd+aa,wd*.3,x)*exp(-max(t,0.)*1.9)*smoothstep(.03,.14,t)*smoothstep(1.6,1.0,t)*smoothstep(.30,.55,nz*.7+nw*.3+.22-t*.12)*(.65+.35*sin(c*2.4))*uSee.y;
+      foam=max(foam,clamp(smoothstep(.085+aa,.02,abs(t-.02))*.50*smoothstep(.22,.5,nz)+ln*.55,0.,.55)*smoothstep(.0,.06,dp)); } }
     if(wF+wC>.01){ float l1=texture2D(uN,w.xz*.31+n.xz*.05).r,l2=texture2D(uN,w.xz*.83+vec2(.3,uT*.01)).b,lace=1.-abs(l1*1.3+l2*.7-1.)*3.2; float a=clamp(wF+wC*.6,0.,1.); foam=clamp(foam+smoothstep(1.02-a*1.15,1.35-a*.95,lace*.75+l2*.3+a*.25)*min(1.,a*1.8),0.,1.); }
     foam*=shore; k=mix(k,vec3(.93,.96,.94)*lit,foam*.88); bed*=1.-foam*.88; float glo=mix(1.,clamp((1.-abs3.g)*1.2+foam,0.,1.),gk); k+=mix(vec3(.05,.3,.3),vec3(.34,.24,.13),smoothstep(.45,.72,tur))*headLamp(vp,vec3(0.,1.,0.))*.4*glo; if(uTk>.01) k+=tailLamp(vp,vec3(0.,1.,0.))*.45*glo; // clear water does not catch the light, the bed does
     float q=L0*uFd; q=1.-exp(-q*q); k=mix(k,hazeCol(V)*(1.-abs3*(1.-F*.80)*(1.-foam*.88)*gk),q)+bed*mix(1.-q,1.,gk); // the picture of the bed has its haze already
