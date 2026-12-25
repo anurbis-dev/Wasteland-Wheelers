@@ -10,6 +10,8 @@ main(() => check({ width: 640, height: 360 }, async ({ p, expect, log }) => {
     let water; B.scene.traverse(m => { if (m.geometry?.attributes.dep && m.material.uniforms === B.U && Math.abs(m.getWorldPosition(c.position.clone()).z - L.zc) < 45) water = m; });
     const on = shot(); o.see = B.U.uSee.value.x; o.size = [B.U.uSeeT.value?.image.width >= W * .45, B.U.uSeeT.value?.image.height >= H * .45]; water.visible = false; const bare = shot(); water.visible = true;
     const diff = (a, b) => { const q = []; for (let k = 0; k < a.length; k += 4) q.push((a[k] + a[k + 1] + a[k + 2] - b[k] - b[k + 1] - b[k + 2]) / 3); return q; }, wet = diff(on, bare).map(v => Math.abs(v) > 6);
+    // where the cabin cuts the water away the bed of the main frame is dark; without that it is as bright as dry sand
+    const po = B.U.uPo, mean = q => { let m = 0, n = 0; wet.forEach((v, k) => { if (v) { m += q[k * 4] + q[k * 4 + 1] + q[k * 4 + 2]; n += 3; } }); return m / n; }; Object.defineProperty(po, 'value', { configurable: true, get: () => 0, set() {} }); water.visible = false; const dry = shot(); Object.defineProperty(po, 'value', { configurable: true, writable: true, value: 0 }); water.visible = true; o.bed = [mean(bare), mean(dry)].map(v => +v.toFixed(1));
     const s = B.U.uSk.value, keep = s.clone(), light = B.scene.children.find(q => q.isDirectionalLight); light.shadow.intensity = 0; const lit = shot(); light.shadow.intensity = keep.w; o.shade = diff(lit, on).filter((v, k) => wet[k] && v > 8).length;
     // a white sheet under the surface of the same place: how much of it comes through clear water and through silt
     let paint; B.scene.traverse(m => { if (m.material?.type === 'MeshBasicMaterial') paint ??= m.material; }); const sheet = new water.constructor(water.geometry, paint.clone()); Object.assign(sheet.material, { map: null, transparent: false, vertexColors: false, side: 2 }); sheet.material.color.setRGB(1, 1, 1); sheet.position.y = -.2; water.parent.add(sheet); sheet.updateMatrix(); sheet.updateMatrixWorld(true); light.target.attach(sheet); // the picture of the bed takes what hangs on this
@@ -27,5 +29,6 @@ main(() => check({ width: 640, height: 360 }, async ({ p, expect, log }) => {
   expect(r.see === 1 && r.size.every(Boolean), 'the water near the camera has no picture of what lies under it'); expect(r.gl === 0, `GL error ${r.gl}`);
   expect(r.copies > 0 && !r.late, 'the picture of the bed is copied in the middle of the main frame');
   expect(r.lines > 4 && r.gaps[1] > r.gaps[0] * 2, `outlines come off evenly or not at all: ${r.lines}, ${r.gaps}`); expect(r.left > 0 && r.moved === 0 && r.after === 0, `outlines left on the water: ${r.left}, moved with the car: ${r.moved}, never fade: ${r.after}`);
+  expect(r.bed[0] > 4 && r.bed[0] < r.bed[1] * .6, `the bed under cut water is not dark: ${r.bed}`);
   expect(r.shade > 300, `the car does not shade the water: ${r.shade} px`); expect(r.clear > 15 && r.silt < r.clear * .6, `the bed shows through clear water by ${r.clear}, through silt by ${r.silt}`);
 }));
