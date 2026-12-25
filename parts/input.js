@@ -3,9 +3,9 @@ const keys={}, touch={steer:0,gas:0,brake:0,nitro:0,hand:0}; let auto=saved.auto
 function setAuto(v){auto=v;if(v)engine(true);$('bAuto').setAttribute('aria-pressed',v)}
 // the player starts from a standstill; until the first pedal the parking brake holds the car on slopes
 let parked=false;
-function takeOver(){demo=false;engine(true,true);swapEnd();cabWarm();reset(car.p.z);parked=true;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;if(!muted)setSound(true)}
+function takeOver(){demo=false;engine(true,true);swapEnd();cabWarm();reset(car.p.z);parked=true;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;setSound(true)}
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
-addEventListener('keydown',e=>{ if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
+addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
 /* The engine: on is what the driver wants, run says it turns by itself, t counts the starter down. Stopping it switches the autopilot off;
@@ -18,7 +18,11 @@ function engineStep(dt){ const go=input.gas>.1; if(!eng.on){ if(!go) eng.held=fa
   if(eng.t>0&&(eng.t-=dt)<=0){eng.t=0;eng.run=true;rpm=.62} // catches with a short flare
   eng.spin=eng.run?damp(eng.spin,1,14,dt):Math.max(0,eng.spin-dt*1.7); if(!eng.run) input.gas=input.nitro=0; }
 const click=(id,fn)=>$(id).addEventListener('click',e=>{fn();e.currentTarget.blur()});
-click('go',()=>{fullscreen();if(!muted)setSound(true);BRAND.wipe(takeOver,{car:true})});click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bEng',()=>engine(!eng.on));click('bRst',()=>BRAND.wipe(()=>{reset(car.p.z);snap=true}));click('bSnd',()=>{muted=!!au?.on;setSound(!au?.on)});
+click('go',()=>{fullscreen();setSound(true);BRAND.wipe(takeOver,{car:true})});click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bEng',()=>engine(!eng.on));click('bRst',()=>BRAND.wipe(()=>{reset(car.p.z);snap=true}));
+/* The volumes hang under the sound button. They close on a touch elsewhere, a driving key, Escape, the menu and when the buttons fade out. */
+function volBox(on){ $('volBox').hidden=!on; $('bSnd').setAttribute('aria-expanded',on) }
+$('bSnd').addEventListener('click',e=>{ const on=$('volBox').hidden; if(on&&!au?.on)setSound(true); volBox(on); if(on&&!e.detail)$('q-vol').focus(); else $('bSnd').blur() }); // opened from the keyboard: the arrows go to the sliders
+$('volBox').addEventListener('pointerup',()=>document.activeElement.blur()); addEventListener('pointerdown',e=>{if(!$('volBox').hidden&&!e.target.closest?.('#volBox,#bSnd'))volBox(false)},true);
 for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','hand']]){const b=$(id),off=()=>{touch[k]=0;b.classList.remove('on')};
   b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch[k]=1;b.classList.add('on');if(auto)setAuto(false)});
   for(const t of['pointerup','pointercancel','lostpointercapture'])b.addEventListener(t,off)}
@@ -52,7 +56,7 @@ for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','han
 let idleT=0; const fingers=new Set(), wake=()=>{idleT=0;$('ui').classList.remove('idle')};
 for(const t of['pointerdown','pointermove','keydown','wheel','touchstart','focusin']) addEventListener(t,e=>{ if(t=='pointerdown'){ fingers.add(e.pointerId); if(e.pointerType=='touch') $('ui').classList.add('touch') } if(t=='pointermove'&&e.pointerType=='mouse'&&Math.abs(e.movementX)+Math.abs(e.movementY)<2) return; wake() },{capture:true,passive:true});
 for(const t of['pointerup','pointercancel']) addEventListener(t,e=>{fingers.delete(e.pointerId);idleT=0},true); addEventListener('blur',()=>fingers.clear());
-function idleStep(dt){ let held=fingers.size>0||demo||$('menu').classList.contains('on'); for(const k in keys) if(keys[k]) held=true; if(held){ if(idleT) wake(); idleT=0; return } if((idleT+=dt)>4) $('ui').classList.add('idle'); }
+function idleStep(dt){ let held=fingers.size>0||demo||$('menu').classList.contains('on'); for(const k in keys) if(keys[k]) held=true; if(held){ if(idleT) wake(); idleT=0; return } if((idleT+=dt)>4){ $('ui').classList.add('idle'); volBox(false) } }
 let stuck=0,dgO=0,dgT=0;
 function dodge(dt,Z=car.p.z){ // autopilot: sidestep boulders standing on the racing line
   if((dgT-=dt)<=0){ dgT=.12; let best=1e9,want=0; const c=Math.floor(Z/CH); for(let i=c;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]) if(o.kind>=2){ const dz=o.z-Z; if(dz<2||dz>34||dz>best) continue; const off=o.x-sectI(Math.floor(o.z)).c,gap=o.r+2.3; if(Math.abs(off)<gap+1.2){best=dz;want=off>0?off-gap-1:off+gap+1} } dodge.w=clamp(want,-9,9); }
