@@ -4,14 +4,16 @@ function setAuto(v){auto=v;if(v)engine(true);$('bAuto').setAttribute('aria-press
 // the player starts from a standstill; until the first pedal the parking brake holds the car on slopes
 let parked=false;
 function takeOver(){demo=false;engine(true,true);swapEnd();cabWarm();reset(car.p.z);parked=true;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;setSound(true)}
+// the action of the character (E, X on a gamepad): nothing listens to it yet
+const action=()=>dispatchEvent(new Event('action'));
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
-addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
+addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)action(); if(e.code=='KeyI'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
 addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
 /* The engine: on is what the driver wants, run says it turns by itself, t counts the starter down. Stopping it switches the autopilot off;
    a new press on the gas or nitro starts it again, so nobody gets stuck with a silent car. */
 const CRANK=.9, eng={on:true,run:true,t:0,spin:1,held:false};
-function engIcon(){ $('bEng').setAttribute('aria-pressed',eng.on); $('bEng').title=(eng.on?'Заглушить':'Завести')+' двигатель (E)'; $('bEng').setAttribute('aria-label',eng.on?'Заглушить двигатель':'Завести двигатель') }
+function engIcon(){ $('bEng').setAttribute('aria-pressed',eng.on); $('bEng').title=(eng.on?'Заглушить':'Завести')+' двигатель (I)'; $('bEng').setAttribute('aria-label',eng.on?'Заглушить двигатель':'Завести двигатель') }
 function engine(on,now){ if(now){eng.on=eng.run=true;eng.t=0;eng.spin=1} else if(on!=eng.on){ eng.on=on;
     if(on){eng.t=CRANK;hush('stop');play('start',1.1,.96+Math.random()*.08,0,.2,'start')} else{ if(eng.run)play('stop',.9,.93+Math.random()*.14,0,.2,'stop'); eng.run=false;eng.t=0;eng.held=true;hush('start');if(auto)setAuto(false); if(car.v.length()<1)parked=true } } engIcon(); }
 function engineStep(dt){ const go=input.gas>.1; if(!eng.on){ if(!go) eng.held=false; else if(!eng.held) engine(true) }
@@ -19,6 +21,7 @@ function engineStep(dt){ const go=input.gas>.1; if(!eng.on){ if(!go) eng.held=fa
   eng.spin=eng.run?damp(eng.spin,1,14,dt):Math.max(0,eng.spin-dt*1.7); if(!eng.run) input.gas=input.nitro=0; }
 const click=(id,fn)=>$(id).addEventListener('click',e=>{fn();e.currentTarget.blur()});
 click('go',()=>{fullscreen();setSound(true);BRAND.wipe(takeOver,{car:true})});click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bEng',()=>engine(!eng.on));click('bRst',()=>BRAND.wipe(()=>{reset(car.p.z);snap=true}));
+const viewReset=()=>{ if(viewOpt()){Object.assign(viewOpt(),{o:0,p:0},camMode?{f:0,h:0}:{d:1});saveOpt()} };
 /* The volumes hang under the sound button. They close on a touch elsewhere, a driving key, Escape, the menu and when the buttons fade out. */
 function volBox(on){ $('volBox').hidden=!on; $('bSnd').setAttribute('aria-expanded',on) }
 $('bSnd').addEventListener('click',e=>{ const on=$('volBox').hidden; if(on&&!au?.on)setSound(true); volBox(on); if(on&&!e.detail)$('q-vol').focus(); else $('bSnd').blur() }); // opened from the keyboard: the arrows go to the sliders
@@ -41,7 +44,7 @@ for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','han
     else if(e.pointerId===oid&&e.pointerType=='mouse'&&e.buttons&4){ const dx=e.clientX-ox,dy=e.clientY-oy; ox=e.clientX;oy=e.clientY;moved=99; if(camMode==4) seatDrag(dx,dy); else zoom(Math.exp(-(Math.abs(dx)>Math.abs(dy)?dx:-dy)*.005)) } // middle button: right or up brings the camera closer, left or down moves it away
     else if(e.pointerId===oid){moved+=Math.abs(e.clientX-ox)+Math.abs(e.clientY-oy);orbitBy((e.clientX-ox)*(camMode==4?.005:.008),(e.clientY-oy)*.004);ox=e.clientX;oy=e.clientY} });
   const up=e=>{if(e.pointerId===sid){sid=null;touch.steer=0;knob.style.transform=''}if(e.pointerId===pid){pid=null;keep()}
-    if(e.pointerId===oid){oid=null;orbitHold=false;pid=null; const t=performance.now(); if(moved>6)keep(); else if(t-tapT<350&&viewOpt()){Object.assign(viewOpt(),{o:0,p:0},camMode?{f:0,h:0}:{d:1});saveOpt()} tapT=t}};
+    if(e.pointerId===oid){oid=null;orbitHold=false;pid=null; const t=performance.now(); if(moved>6)keep(); else if(t-tapT<350&&viewOpt())viewReset(); tapT=t}};
   for(const t of['pointerup','pointercancel','lostpointercapture']) addEventListener(t,up,true);
   /* The release of a finger can get lost (another window, full screen, a system gesture). A forgotten finger would turn every
      new drag into a pinch, so whatever the browser no longer reports as touching is let go. */
