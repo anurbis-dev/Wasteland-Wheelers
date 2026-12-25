@@ -47,7 +47,7 @@ function padInfo(){ const d=padCur,e=$('padKeys'); $('padName').textContent=padN
 const padSlide=(a,dx)=>{ dx>0?a.stepUp():a.stepDown(); for(const t of['input','change'])a.dispatchEvent(new Event(t,{bubbles:true})); };
 /* The small volume panel: the cross pressed down opens it, then the cross or the right stick picks and moves a slider while the car drives on; the camera waits. A stick already tilted has to come back to the middle first (padTilt). */
 function padOpen(){ if(!au?.on)setSound(true); volBox(true); padTilt=true; $('q-vol').focus() }
-function padVol(k){ wake(); padEat.add(k); const L=[...$('volBox').querySelectorAll('input')],i=L.indexOf(document.activeElement); if(k=='b') return volBox(false); const[dx,dy]=PDIR[k]; if(i<0) L[0].focus(); else if(dx) padSlide(L[i],dx); else L[clamp(i+dy,0,L.length-1)].focus() }
+function padVol(k){ wake(); volKeep(); padEat.add(k); const L=[...$('volBox').querySelectorAll('input')],i=L.indexOf(document.activeElement); if(k=='b') return volBox(false); const[dx,dy]=PDIR[k]; if(i<0) L[0].focus(); else if(dx) padSlide(L[i],dx); else L[clamp(i+dy,0,L.length-1)].focus() }
 function padMenu(k){ const sh=$('sheet'),a=document.activeElement; if(k=='b'||k=='start') return menu(false);
   if(k=='lb'||k=='rb'){ const n=TABS[(TABS.findIndex(t=>$('t-'+t).tabIndex==0)+(k=='rb'?1:3))%4]; tab(n);$('t-'+n).focus({preventScroll:true});return }
   if(k=='a'){ if(sh.contains(a)) a.click(); return } if(!(k in PDIR)) return;
