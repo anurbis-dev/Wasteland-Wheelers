@@ -137,7 +137,7 @@ input[type=range]:focus-visible{outline:3px solid #fff}
 /* gamepad */
 #padMsg{position:absolute;left:50%;bottom:max(18px,3vh);max-width:min(90vw,560px);padding:9px 34px;background:var(--coal);color:#fde7c4;font-weight:800;text-align:center;-webkit-mask:var(--plate) 0 0/100% 100% no-repeat;mask:var(--plate) 0 0/100% 100% no-repeat;transform:translate(-50%,80px);opacity:0;visibility:hidden;transition:transform .4s,opacity .3s,visibility .3s;z-index:6}#padMsg.on{transform:translate(-50%,0);opacity:1;visibility:visible}
 #padBox{grid-column:1/-1}#padName{margin:4px 0 6px}#padKeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 34px;margin:0}#padKeys div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}#padKeys dt{opacity:.85}#padKeys dd{margin:0;font-weight:800;text-align:right}
-#ui.pad #sheet :focus{outline:3px solid #fff;outline-offset:2px}
+#ui.pad :is(#sheet,#volBox) :focus{outline:3px solid #fff;outline-offset:2px}
 /* sound mixer */
 #sList{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;align-items:start}#sList h2{margin:14px 0 2px}@media(max-width:560px){#sList{grid-template-columns:minmax(0,1fr)}#tabs{gap:0}#ui #tabs button{padding:0 6px;font-size:12px}}
 .mr{display:grid;grid-template-columns:44px minmax(0,1fr) 38px 44px;align-items:center;gap:0 8px;padding:4px 0}.mr label{font-weight:inherit}.mr output{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mr>input[type=range]{grid-column:2/5}.mr .sp{grid-row:1/3}

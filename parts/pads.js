@@ -43,11 +43,14 @@ const KEYN={xb:{a:'A',b:'B',x:'X',y:'Y',lb:'LB',rb:'RB',lt:'LT',rt:'RT',back:'Vi
 function padSay(t){ const e=$('padMsg'); e.textContent=t; e.classList.add('on'); clearTimeout(padMsgT); padMsgT=setTimeout(()=>e.classList.remove('on'),3200) }
 function padInfo(){ const d=padCur,e=$('padKeys'); $('padName').textContent=padNo?'Эта страница не получает доступа к геймпаду. Откройте игру на GitHub Pages.':d?KINDN[d.kind]+': '+d.name:'Подключите геймпад, руль или джойстик и нажмите на нём любую кнопку. Раскладка подберётся сама.';
   const K=KEYN[d?.brand||'xb'], num=k=>d.src=='browser'||d.kind=='pad'?K[k]:/^\d+$/.test(d.map[k])?'кнопка '+(+d.map[k]+1):'', or=(...L)=>[...new Set(L.filter(k=>d.map[k]).map(num).filter(Boolean))].join(' или ');
-  e.replaceChildren(...(!d?[]:[['Газ',d.kind=='wheel'?'педаль газа':d.kind=='stick'?'от себя или '+or('a'):or('rt','a')],['Тормоз, задний ход',d.kind=='wheel'?'педаль тормоза':d.kind=='stick'?'на себя или '+or('x'):or('lt','x')],['Ручник',or('b','lb')],['Нитро',or('rb')],['Камера',or('y')],['Осмотреться',d.map.rx?'правый стик':''],['Вернуть на трассу',or('back')],['Автопилот, двигатель',d.map.up?'крестовина вверх, вниз':''],['Меню',or('start')]]).filter(r=>r[1]).map(r=>{const w=document.createElement('div');r.forEach((t,i)=>{const n=document.createElement(i?'dd':'dt');n.textContent=t;w.append(n)});return w})) }
+  e.replaceChildren(...(!d?[]:[['Газ',d.kind=='wheel'?'педаль газа':d.kind=='stick'?'от себя или '+or('a'):or('rt','a')],['Тормоз, задний ход',d.kind=='wheel'?'педаль тормоза':d.kind=='stick'?'на себя или '+or('x'):or('lt','x')],['Ручник',or('b','lb')],['Нитро',or('rb')],['Камера',or('y')],['Осмотреться',d.map.rx?'правый стик':''],['Вернуть на трассу',or('back')],['Автопилот, двигатель',d.map.up?'крестовина вверх, вниз':''],['Громкость',d.map.r3?'нажать правый стик':''],['Меню',or('start')]]).filter(r=>r[1]).map(r=>{const w=document.createElement('div');r.forEach((t,i)=>{const n=document.createElement(i?'dd':'dt');n.textContent=t;w.append(n)});return w})) }
+const padSlide=(a,dx)=>{ dx>0?a.stepUp():a.stepDown(); for(const t of['input','change'])a.dispatchEvent(new Event(t,{bubbles:true})); };
+/* The small volume panel: a press of the right stick opens and closes it, the cross picks and moves a slider while the car drives on */
+function padVol(k){ wake(); padEat.add(k); const L=[...$('volBox').querySelectorAll('input')],i=L.indexOf(document.activeElement); if(k=='b') return volBox(false); const[dx,dy]=PDIR[k]; if(i<0) L[0].focus(); else if(dx) padSlide(L[i],dx); else L[clamp(i+dy,0,L.length-1)].focus() }
 function padMenu(k){ const sh=$('sheet'),a=document.activeElement; if(k=='b'||k=='start') return menu(false);
   if(k=='lb'||k=='rb'){ const n=TABS[(TABS.findIndex(t=>$('t-'+t).tabIndex==0)+(k=='rb'?1:3))%4]; tab(n);$('t-'+n).focus({preventScroll:true});return }
   if(k=='a'){ if(sh.contains(a)) a.click(); return } if(!(k in PDIR)) return;
-  const [dx,dy]=PDIR[k]; if(dx&&sh.contains(a)){ if(a.type=='range'){ dx>0?a.stepUp():a.stepDown(); for(const t of['input','change'])a.dispatchEvent(new Event(t,{bubbles:true})); return }
+  const [dx,dy]=PDIR[k]; if(dx&&sh.contains(a)){ if(a.type=='range') return padSlide(a,dx);
     if(a.tagName=='SELECT'){ const i=clamp(a.selectedIndex+dx,0,a.length-1); if(i!=a.selectedIndex){a.selectedIndex=i;a.dispatchEvent(new Event('change',{bubbles:true}))} return } }
   const r=(sh.contains(a)?a:$('t-car')).getBoundingClientRect(); let best=null,bs=1e9; // the nearest control in that direction
   for(const e of sh.querySelectorAll('button:not(:disabled),input:not([type=file]):not(:disabled),select')){ const q=e.getBoundingClientRect(); if(e==a||!q.width) continue; const al=dx?(q.left+q.right-r.left-r.right)/2*dx:(q.top+q.bottom-r.top-r.bottom)/2*dy; if(al<6) continue;
@@ -55,6 +58,7 @@ function padMenu(k){ const sh=$('sheet'),a=document.activeElement; if(k=='b'||k=
   if(best){best.focus({preventScroll:true});best.scrollIntoView({block:'nearest'})} }
 const PDIR={up:[0,-1],down:[0,1],left:[-1,0],right:[1,0]};
 function padPress(k){ wake(); const on=$('menu').classList.contains('on'); if(BRAND.busy) return; if(on){padEat.add(k);return padMenu(k)}
+  if(k=='r3'){ const o=$('volBox').hidden; if(o&&!au?.on)setSound(true); volBox(o); if(o)$('q-vol').focus(); return } if(!$('volBox').hidden&&(k=='b'||k in PDIR)) return padVol(k);
   if(demo){ padEat.add(k); if(k=='a') $('go').click(); else if(k=='start') menu(true); else if(k=='left'||k=='lb') swapTo(shownCar()+2); else if(k=='right'||k=='rb') swapTo(shownCar()+1); else if(k=='y') nextCam(); return }
   if(k=='start') menu(true); else if(k=='y') nextCam(); else if(k=='back') $('bRst').click(); else if(k=='up') setAuto(!auto); else if(k=='down') engine(!eng.on); }
 function padStep(dt){
@@ -68,8 +72,8 @@ function padStep(dt){
   const{d,s,hit}=D, ui=$('ui').classList; if(hit.length||d.kind!='wheel'&&Math.hypot(s.lx,s.ly)>.6){ ui.add('pad');ui.remove('touch') }
   for(const k of padEat) if(!d.was[k]) padEat.delete(k);
   for(const k of hit) padPress(k);
-  const on=$('menu').classList.contains('on'), flick=d.kind!='wheel'&&Math.max(Math.abs(s.lx),Math.abs(s.ly))>.6?Math.abs(s.lx)>Math.abs(s.ly)?s.lx<0?'left':'right':s.ly<0?'up':'down':'';
-  if(on||demo){ const w=Object.keys(PDIR).find(k=>d.was[k])||flick; if(w!=padDir){ if(w&&w==flick&&!d.was[w]&&(on||w=='left'||w=='right')) on?padMenu(w):padPress(w); padDir=w;padRep=.45 } else if(on&&w&&(padRep-=dt)<=0){padRep=.09;padMenu(w)} if(padLook) padLook=orbitHold=false; return } padDir='';
+  const on=$('menu').classList.contains('on'), vb=!on&&!$('volBox').hidden, flick=d.kind!='wheel'&&Math.max(Math.abs(s.lx),Math.abs(s.ly))>.6?Math.abs(s.lx)>Math.abs(s.ly)?s.lx<0?'left':'right':s.ly<0?'up':'down':'';
+  if(on||demo||vb){ const w=Object.keys(PDIR).find(k=>d.was[k])||(on||demo?flick:''); if(w!=padDir){ if(w&&w==flick&&!d.was[w]&&(on||vb||w=='left'||w=='right')) on?padMenu(w):padPress(w); padDir=w;padRep=.45 } else if((on||vb)&&w&&(padRep-=dt)<=0){padRep=.09;on?padMenu(w):padVol(w)} if(on||demo){ if(padLook) padLook=orbitHold=false; return } } else padDir='';
   const v=k=>padEat.has(k)?0:s[k], push=k=>{const x=v(k);return x<.06?0:x};
   pad.steer=d.kind=='wheel'?clamp(-dead(s.lx,.008)*2.4,-1,1):-Math.sign(s.lx)*Math.abs(dead(s.lx,.13))**1.35; if(!d.lay.includes('a0')||d.kind=='pad') pad.steer=clamp(pad.steer+v('left')-v('right'),-1,1);
   pad.gas=Math.max(push('rt'),v('a')>.5?1:0); pad.brake=Math.max(push('lt'),v('x')>.5?1:0); pad.hand=v('b')>.5||v('lb')>.5?1:0; pad.nitro=v('rb')>.5?1:0;
