@@ -9,6 +9,9 @@ main(() => check({ width: 390, height: 760 }, async ({ p, expect, log, snap }) =
   await set('roll-sand', 40); await set('wind', 0); await set('stone', 250); await p.waitForTimeout(700);
   const g = await p.evaluate(() => { const H = buggy.audio().H; return { sand: H['roll-sand'].m.gain.value, wind: H.wind.m.gain.value, dirt: H['roll-dirt'].m.gain.value, mix: buggy.mix().v, save: document.getElementById('sBake').disabled }; });
   log('volumes', JSON.stringify(g)); expect(Math.abs(g.sand - .4) < .02 && g.wind < .01 && g.dirt === 1 && g.mix.stone === 250 && !g.save, 'the sliders do not reach the sounds');
+  // the overall volume scales everything, is kept, and is full by default
+  const vol = await p.evaluate(async () => { const e = document.getElementById('o-vol'), G = buggy.audio().main.gain, put = async v => { e.value = v; e.dispatchEvent(new Event('input')); e.dispatchEvent(new Event('change')); await new Promise(r => setTimeout(r, 600)); return G.value; }; return { first: [+e.value, G.value], half: await put(50), kept: JSON.parse(localStorage.getItem('buggy.settings')).vol, off: await put(0), full: await put(100) }; });
+  log('overall', JSON.stringify(vol)); expect(vol.first[0] === 100 && vol.first[1] === 1 && Math.abs(vol.half - .25) < .02 && vol.kept === .5 && vol.off < .01 && vol.full > .98, 'the overall volume does not work');
   // another sound of the game: a loop and a set of variants
   await p.evaluate(() => { document.querySelector('#s-stone .se').click(); document.querySelector('#s-roll-sand .se').click(); for (const [k, v] of [['stone', 'rock'], ['roll-sand', 'roll-grass']]) { const e = document.querySelector('#s-' + k + ' select'); e.value = v; e.dispatchEvent(new Event('change')); } }); await p.waitForTimeout(800);
   const s = await p.evaluate(() => { const a = buggy.audio(); return { stone: a.B.stone2 === a.B.rock2, sand: a.L['roll-sand'].src }; });
