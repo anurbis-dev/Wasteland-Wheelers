@@ -563,12 +563,23 @@ float lampOne(vec3 P,vec3 n,float s){vec3 L=uHp+uHx*s-P;float d=length(L);L/=d;f
 vec3 headLamp(vec3 P,vec3 n){return vec3(1.,.93,.78)*uHi*(lampOne(P,n,1.)+lampOne(P,n,-1.));}
 vec3 tailLamp(vec3 P,vec3 n){vec3 L=uTp-P;float d=length(L);L/=d;return vec3(1.,.035,.012)*uTk*smoothstep(-.3,.55,dot(L,uHd))/(1.+d*d*.13)*(max(dot(n,L),0.)*.7+.3);}\n`;
 // far: a light version for distant ground and cliffs, lit by the sun and the sky only; vend: vertex code that knows the world position
+/* The bed in the main frame. Water close to the lens is opaque and brings its own picture of the bed (seeStep), so what lies under it gets a cheap dark bed instead of the full
+   shading. It is seen only where the cabin cuts the water away. uPl: water level near the lens, from and to along Z, murkiness; uPo: is it on. */
+U.uPl={value:new THREE.Vector4(-1e9,0,0,0)};U.uPo={value:0};
+const deepFn=`uniform vec3 uAC;uniform vec4 uPl;uniform float uPo;
+float deepAt(vec3 P){return uPo>.5&&P.z>uPl.y&&P.z<uPl.z&&distance(P,cameraPosition)<45.?uPl.x-P.y:-1.;}
+vec3 deepBed(vec3 P,float d,float vis,float f){ float a=texture2D(uN,P.xz*.33+P.y*.21).r,b=texture2D(uN,P.xz*1.1+P.y*.4).b,t=uPl.w,m=smoothstep(.45,.72,t);
+  vec2 q=P.xz*.085; float c=smoothstep(.075,.0,abs(texture2D(uN,q+vec2(uT*.011,uT*.007)).r-texture2D(uN,q*1.13+vec2(.4-uT*.009,uT*.012)).r))*(1.-.8*t)*vis;
+  vec3 k=mix(vec3(.30,.135,.07),vec3(.12,.08,.045),f)*(.10+1.5*a*a*1.6)*(.45+1.1*b)*(1.+c*c*2.),w=mix(vec3(.012,.085,.085),mix(vec3(.11,.066,.034),vec3(.055,.046,.02),f),m);
+  return mix(w*(.55+.9*a),k,exp(-(d+.2)*mix(.45,2.2,t)))*(uAC+uSC*(.25+.45*vis))*.75; }\n`;
 function terrainMat(o){ const{far=false,sink=false,vend='',bk='',occ='occ',flat=false,color='',normal='',vertex='',light='',pars='',vpars='',extra={}}=o;
   const m=new THREE.MeshLambertMaterial({flatShading:flat,...extra});
   m.onBeforeCompile=s=>{ Object.assign(s.uniforms,U);
     s.vertexShader=vpars+'attribute vec4 aux;attribute float occ;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+giVert+s.vertexShader.replace('#include <begin_vertex>','#include <begin_vertex>\n'+vertex).replace('#include <project_vertex>',
      `#include <project_vertex>\nvA=aux;vec4 wq=vec4(transformed,1.);\n#ifdef USE_INSTANCING\nwq=instanceMatrix*wq;\n#endif\nvWP=(modelMatrix*wq).xyz;giAt(vWP);vOc=${occ};${vend}`);
-    s.fragmentShader='uniform sampler2D uN;uniform vec3 uSC;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+litPars+tintFn+giFrag+pars+s.fragmentShader
+    s.fragmentShader='uniform sampler2D uN;uniform vec3 uSC;uniform float uT;varying vec4 vA;varying vec3 vWP;varying float vOc;\n'+litPars+tintFn+giFrag+deepFn+pars+s.fragmentShader
+     .replace('void main() {','void main() {\nfloat dpB=deepAt(vWP);\n#ifndef NEARCUT\nif(dpB>.4){gl_FragColor=vec4(deepBed(vWP,dpB,sunVis(vA.xy),clamp(vA.w-1.,0.,1.)),1.);\n#include <tonemapping_fragment>\n#include <colorspace_fragment>\nreturn;}\n#endif')
+     .replace('#include <opaque_fragment>','if(dpB>0.)outgoingLight=mix(outgoingLight,deepBed(vWP,dpB,sunVis(vA.xy),fst),min(1.,dpB*2.5));\n#include <opaque_fragment>')
      .replace('#include <color_fragment>','#include <color_fragment>\nfloat fst=clamp(vA.w-1.,0.,1.);\n'+color)
      .replace('#include <normal_fragment_maps>','#include <normal_fragment_maps>\n'+normal+(bk?`\ngBK=${bk};`:''))
      .replace('#include <lights_fragment_end>',`#include <lights_fragment_end>
@@ -736,7 +747,7 @@ const crystalMat=new THREE.MeshBasicMaterial({color:new THREE.Color(.25,2.4,2.0)
 const SEEF=80, SEES=mobile?.5:.75, seeB=new THREE.Vector2(), seeV=new THREE.Frustum(), seeM=new THREE.Matrix4(), seeS=new THREE.Sphere(); let seeT=null, seeOk=false;
 U.uSeeT={value:null};U.uSee={value:new THREE.Vector4(0,0,0,0)};U.uWh={value:Array.from({length:6},()=>new THREE.Vector4())};U.uSm={value:null};U.uSmM={value:sunL.shadow.matrix};U.uSk={value:new THREE.Vector4()};
 function seeWater(_r,_s,c){ const m=sunL.shadow.map,b=sunL.shadow.camera; U.uSm.value=m?.texture??null; U.uSk.value.set(m?1:0,.0012,1/(b.right-b.left),sunL.shadow.intensity); U.uSee.value.x=seeOk&&c===cam?1:0; waterMat.uniformsNeedUpdate=true; } // all water shares one material
-function seeStep(){ seeOk=false; let z0=1e9,z1=-1e9; seeV.setFromProjectionMatrix(seeM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
+function seeStep(){ seeOk=false; U.uPo.value=0; let z0=1e9,z1=-1e9; seeV.setFromProjectionMatrix(seeM.multiplyMatrices(cam.projectionMatrix,cam.matrixWorldInverse));
   for(const c of chunks.values()) for(const m of c.grp.children) if(m.material===waterMat){ m.updateWorldMatrix(true,false); /* a new strip has not been drawn yet */ seeS.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld); if(seeS.distanceToPoint(cam.position)<SEEF&&seeV.intersectsSphere(seeS)){z0=Math.min(z0,seeS.center.z-seeS.radius);z1=Math.max(z1,seeS.center.z+seeS.radius)} }
   if(z1<z0) return; const pr=R.getPixelRatio(); R.getDrawingBufferSize(seeB); const W=Math.floor(seeB.x*SEES),H=Math.floor(seeB.y*SEES); U.uSee.value.z=1/seeB.x;U.uSee.value.w=1/seeB.y; if(W<2||H<2) return;
   if(!seeT||seeT.image.width!==W||seeT.image.height!==H){ seeT?.dispose(); seeT=new THREE.FramebufferTexture(W,H); seeT.minFilter=seeT.magFilter=THREE.LinearFilter; U.uSeeT.value=seeT }
@@ -744,7 +755,8 @@ function seeStep(){ seeOk=false; let z0=1e9,z1=-1e9; seeV.setFromProjectionMatri
   for(const[k,c]of chunks){ keep.add(c.grp); if((k+1)*CH<z0||k*CH>z1) hide(c.grp); else for(const o of c.grp.children) if(!bed.includes(o.material)) hide(o) }
   for(const o of scene.children) if(!keep.has(o)) hide(o); carG.traverse(o=>{ if(o.material?.blending===THREE.AdditiveBlending) hide(o) });
   const sh=R.shadowMap.autoUpdate; R.shadowMap.autoUpdate=false; R.setViewport(0,0,W/pr,H/pr);R.setScissor(0,0,W/pr,H/pr);R.setScissorTest(true);
-  try{ R.render(scene,cam); R.copyFramebufferToTexture(seeT); seeOk=true } finally{ R.setScissorTest(false);size0();R.shadowMap.autoUpdate=sh; for(const o of off) o.visible=true } }
+  try{ R.render(scene,cam); R.copyFramebufferToTexture(seeT); seeOk=true } finally{ R.setScissorTest(false);size0();R.shadowMap.autoUpdate=sh; for(const o of off) o.visible=true }
+  const z=cam.position.z,L=lakeNear(z)||streamNear(z); if(L){ const e=L.stream?8.5:58; U.uPl.value.set(L.lvl,L.zc-e,L.zc+e,L.tur); U.uPo.value=1 } }
 // outlines of the car left on the water: a segment; birth, how far it spreads, distance of the outline from the segment, strength; a circle around all of them and is there any
 const RPN=mobile?28:40, RLIFE=5.5; U.uRp={value:Array.from({length:RPN},()=>new THREE.Vector4())};U.uRq={value:Array.from({length:RPN},()=>new THREE.Vector4(0,0,0,0))};U.uRn={value:new THREE.Vector4(0,0,0,0)};
 const waterMat=new THREE.ShaderMaterial({defines:{RPN,RLIFE:RLIFE.toFixed(1)},transparent:true,side:THREE.DoubleSide,depthWrite:false,uniforms:U,
@@ -792,8 +804,8 @@ const waterMat=new THREE.ShaderMaterial({defines:{RPN,RLIFE:RLIFE.toFixed(1)},tr
     vec3 sk=mix(mix(mix(hazeCol(normalize(r)),uZe*1.7,.55),uZe*1.25,smoothstep(.02,.5,r.y)),wall,smoothstep(1.05,.15,r.y/(.25+.9*min(az,1.))*.8)*.8); sk=mix(sk,mix(vec3(.05,.085,.025),vec3(.17,.24,.08),band)*(uAC+uSC*.5),fst*.78);
     if(dC<9.){ vec2 h=hull(w,normalize(r),vec3(uKs.x*.95,(uBh.y-uBh.x)*.5,uKs.y*.9),(uBh.x+uBh.y)*.5); sk=mix(sk,uAC*.20+uSC*.03,.88*smoothstep(0.,.7,min(h.y,6.)-max(h.x,0.))); } // the car darkens its own reflection
     vec3 ext=tur<.45?mix(vec3(.62,.13,.10),vec3(2.0,.52,.46),tur/.45):mix(vec3(2.0,.52,.46),mix(vec3(6.2,7.0,9.5),vec3(7.6,6.6,9.),fst),(tur-.45)/.55);
-    vec3 T=refract(V,n,.752),T0=refract(V,vec3(0.,1.,0.),.752); float s=dp/max(-T.y,.5),gk=uSee.x*(1.-smoothstep(${SEEF-30}.,${SEEF-5}.,L0)),cau=web((w+T*s).xz*.085+n.xz*.03)*smoothstep(.02,.35,dp)*vis*sh*nearK*(1.-.8*tur);
-    vec3 bed=mix(vec3(.62,.30,.16),vec3(.30,.20,.11),fst)*(.75+.5*texture2D(uN,w.xz*.33).r)*(uAC+uSC*(.30+.70*vis))*(1.+cau*.8);
+    vec3 T=refract(V,n,.752),T0=refract(V,vec3(0.,1.,0.),.752); float s=dp/max(-T.y,.5),gk=uSee.x*(1.-smoothstep(${SEEF-30}.,${SEEF-5}.,L0)),cau=smoothstep(.03,.30,dp)*vis*(1.+.6*fst)*sh*nearK*(1.-.75*tur); { vec2 c=(w+T*s).xz; float a=web(c*.085+n.xz*.03),b=web(c.yx*.19+n.xz*.05+.3); cau*=a*a*1.5+b*b*.7-.22; } /* bright threads, a little darker between them */ vec3 down=exp(-min(dp,3.)*ext*.45)*(1.-.35*(1.-exp(-dp*2.2)));
+    vec3 bed=mix(vec3(.62,.30,.16),vec3(.30,.20,.11),fst)*(.75+.5*texture2D(uN,w.xz*.33).r)*(uAC+uSC*(.30+.70*vis))*(1.+cau*.8)*down;
     if(gk>0.){ float sv=min(dp/max(-V.y,.2),4.); vec3 Q=w+V*sv+((T-T0)*1.4+(T0-V)*.30)*min(s,2.); vec3 d=normalize(Q-cameraPosition);
       // no bending where the bent ray would meet the car above the water; under it the way through the water ends at the wheel or the body
       float st=1.; if(dC<9.){ vec2 h=hull(cameraPosition,d,vec3(uVb.x,uVb.y,uVb.z)*1.04,uKs.z+uVb.w); st=1.-smoothstep(-.15,.10,min(h.y,L0-.1)-max(h.x,0.)); Q=mix(w,Q,st); vec3 D=mix(V,T,st),a=cross(uKu,uKf);
@@ -801,7 +813,7 @@ const waterMat=new THREE.ShaderMaterial({defines:{RPN,RLIFE:RLIFE.toFixed(1)},tr
         h=hull(w,D,vec3(uKs.x*.8,(uBh.y-uBh.x)*.5,uKs.y*.9),(uBh.x+uBh.y)*.5); if(h.y>max(h.x,0.))s=min(s,max(h.x,0.)); }
       vec4 c1=projectionMatrix*viewMatrix*vec4(Q,1.),c0=projectionMatrix*viewMatrix*vec4(w,1.); vec2 z=1./uSee.zw,u=gl_FragCoord.xy*uSee.zw+(c1.xy/c1.w-c0.xy/c0.w)*.5; vec3 b=seen(u);
       float bl=smoothstep(.15,.9,tur)*min(s,.6)*projectionMatrix[1][1]*.10/L0; if(bl*z.y>.7){ vec2 e=vec2(bl*z.y/z.x,bl); b=(b+seen(u+e*vec2(.9,.4))+seen(u+e*vec2(-.4,.9))+seen(u-e*vec2(.9,.4))+seen(u+e*vec2(.4,-.9)))*.2; } // silt blurs what it hides
-      bed=mix(bed,b*(1.+cau*1.1),gk); }
+      bed=mix(bed,b*(1.+cau*2.4)*down,gk); }
     vec3 abs3=exp(-s*ext); vec3 body=mix(mix(vec3(.010,.17,.20),vec3(.03,.36,.35),exp(-dp*1.1)),mix(vec3(.40,.235,.115),vec3(.20,.165,.065),fst),smoothstep(.45,.72,tur)); vec3 k=body*(1.-mix(abs3.ggg,abs3,.35)*.97)*lit;
     k*=clamp(1.+dot(wS,normalize(uSd.xz+1e-4))*1.5*sign(uSd.y)*(.5+.5*vis),.45,1.9); // slopes facing the light are brighter
     float shore=mix(1.,smoothstep(0.,.05,dp),gk); k=mix(k,sk,F*.80*shore); bed*=abs3*(1.-F*.80*shore);
@@ -1709,7 +1721,7 @@ function mirrorsOf(i,o){ const Q=MIR[i],E=CAB[i].eye,g=new Soft,d=new Geo,e=new 
 /* From the driver's seat the side mirrors show the real road behind. The view is drawn into a corner of the canvas before the
    main picture and copied, one mirror at a time, so nothing has to be compiled twice and most frames cost nothing. */
 const mirS=mobile?160:288, mirT=[0,1].map(()=>{const t=new THREE.FramebufferTexture(mirS,mirS);t.minFilter=t.magFilter=THREE.LinearFilter;return t}), mirL=mirT.map(t=>{const m=new THREE.MeshBasicMaterial({map:t,toneMapped:false,fog:false,side:THREE.DoubleSide}); m.onBeforeCompile=s=>{s.fragmentShader=s.fragmentShader.replace('#include <map_fragment>','#include <map_fragment>\ndiffuseColor.rgb=pow(diffuseColor.rgb,vec3(2.2))*.94;')}; m.customProgramCacheKey=()=>'mirror'; return m}), mirC=new THREE.PerspectiveCamera(30,1,.05,1500); let mirN=0,mirK=0,mirOk=[0,0];
-function mirrorStep(force){ const L=vis?.cab.mir; if(!L) return; const on=camMode==4; for(let k=0;k<2;k++){ const m=on&&mirOk[k]?mirL[k]:mirEnv; if(L[k].q.material!==m) L[k].q.material=m } if(!on){mirOk=[0,0];mirN=0;return}
+function mirrorStep(force){ U.uPo.value=0; /* the mirrors show the whole bed */ const L=vis?.cab.mir; if(!L) return; const on=camMode==4; for(let k=0;k<2;k++){ const m=on&&mirOk[k]?mirL[k]:mirEnv; if(L[k].q.material!==m) L[k].q.material=m } if(!on){mirOk=[0,0];mirN=0;return}
   if(!force&&mirN-->0) return; const every=slow>.022?14:mobile?5:3; mirN=every; let k=mirK^=1; const pr=R.getPixelRatio(); if(innerHeight*pr<mirS||innerWidth*pr<mirS) return;
   // skip a mirror nobody can see
   t1.copy(L[k].C); t1.y-=spec.com; t1.applyQuaternion(carG.quaternion).add(carG.position).project(cam); if(Math.abs(t1.x)>1.15||Math.abs(t1.y)>1.25||t1.z>1){ k^=1; mirK=k; t1.copy(L[k].C); t1.y-=spec.com; t1.applyQuaternion(carG.quaternion).add(carG.position).project(cam); if(Math.abs(t1.x)>1.15||Math.abs(t1.y)>1.25||t1.z>1) return }
