@@ -1,7 +1,8 @@
 // node tests/run.js [name part]: every check in its own process, a few at a time
 const { spawn } = require('child_process'), fs = require('fs'), path = require('path'), os = require('os');
 const dir = path.join(__dirname, 'checks'), want = process.argv[2] || '';
-const jobs = fs.readdirSync(dir).filter(f => f.endsWith('.js')).flatMap(f => f === 'drive.js' ? [['0', '0'], ['1', '600'], ['2', '0']].map(a => [f, ...a]) : [[f]]).filter(j => j.join(' ').includes(want));
+const each = { 'drive.js': [['0', '0'], ['1', '600'], ['2', '0']], 'tub.js': [['0'], ['1'], ['2']] }; // checks that run once per car
+const jobs = fs.readdirSync(dir).filter(f => f.endsWith('.js')).flatMap(f => (each[f] || [[]]).map(a => [f, ...a])).filter(j => j.join(' ').includes(want));
 if (!jobs.length) { console.error('no check matches', want); process.exit(1); }
 let failed = 0;
 const next = () => {

@@ -1,10 +1,10 @@
-// Nothing from outside gets into a cabin: the tub under it is closed, its lid hides what is below the sills, water, dust and plants end at the cabin above them
-const { check, main } = require('../harness');
+// Nothing from outside gets into a cabin: the tub under it is closed, its lid hides what is below the sills, water, dust and plants end at the cabin above them: node tub.js [car 0..2], all of them without a number
+const { check, main } = require('../harness'), cars = process.argv[2] ? [+process.argv[2]] : [0, 1, 2];
 main(() => check({ width: 320, height: 180 }, async ({ p, expect, log, snap }) => {
   await p.addStyleTag({ content: '#ui{display:none!important}' }); await p.evaluate(() => { buggy.takeOver(); });
   const lake = await p.evaluate(() => { const B = buggy; for (let z = 500; z < 12000; z++) if (B.lakeNear(z)) { const c = B.at(z).c; for (let d = -20; d <= 20; d++) if ([-1.4, 0, 1.4].every(e => [-3, 0, 3].every(g => { const w = B.waterLevel(z + g) - B.groundAt(c + d + e, z + g); return w > .25 && w < 1.6; }))) return { x: c + d, z }; } });
   expect(lake, 'no lake'); if (!lake) return;
-  for (const c of [0, 1, 2]) {
+  for (const c of cars) {
     const r = await p.evaluate(([c, lake]) => {
       const B = buggy, gl = B.R.getContext(), W = gl.drawingBufferWidth, H = gl.drawingBufferHeight, res = {};
       const shoot = () => { B.R.render(B.scene, B.cam); const a = new Uint8Array(W * H * 4); gl.readPixels(0, 0, W, H, gl.RGBA, gl.UNSIGNED_BYTE, a); return a; };
