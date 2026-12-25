@@ -33,7 +33,7 @@ const SL=[['Мотор',['engine-low','Низкие обороты',.6],['engine
  ['Музыка',['music-drive','Ритм',.8],['music-mood','Мелодия',.8]],
  ...(TRICKS?[['Трюки',['trick','Трюк',.8],['crowd','Публика',.8]]]:[])], SROW=SL.flatMap(g=>g.slice(1)), SNAME=k=>SROW.find(r=>r[0]==k)?.[1]||k, SKIND=k=>MUSIC.includes(k)?2:LOOPS[k]?1:0;
 let sample=null,sampleN=0; const hushSample=()=>{ if(sample){const{s,g}=sample,t=au.A.currentTime;g.gain.cancelScheduledValues(t);g.gain.setTargetAtTime(0,t,.04);s.stop(t+.3);sample=null} document.querySelectorAll('#sList .on').forEach(b=>b.classList.remove('on')) };
-async function preview(k){ const id=++sampleN; if(!au?.on){muted=false;setSound(true)} hushSample(); const L=ALLS.filter(n=>VAR(n)==k),n=L[Math.random()*L.length|0],r=await recording(n); if(!r||id!=sampleN||!au.on) return;
+async function preview(k){ const id=++sampleN; if(!au?.on)setSound(true); hushSample(); const L=ALLS.filter(n=>VAR(n)==k),n=L[Math.random()*L.length|0],r=await recording(n); if(!r||id!=sampleN||!au.on) return;
   const A=au.A,s=A.createBufferSource(),g=A.createGain(),t=A.currentTime,loop=SKIND(k),D=loop?loop>1?6:3:Math.min(6,r.b.duration); s.buffer=loop&&r.loop||r.b; if(loop){s.loop=true;s.loopStart=r.s;s.loopEnd=r.e} if(k.startsWith('engine')&&sourceOf(n)==n) s.playbackRate.value=1.3;
   g.gain.value=SROW.find(q=>q[0]==k)[2]*vol(k); if(loop) g.gain.setTargetAtTime(0,t+D-.4,.12); s.connect(g); g.connect(loop>1?au.mus:AMB.has(k)?au.amb:au.out); s.start(t,loop?r.s:0); s.stop(t+D); sample={s,g,k}; const b=$('s-'+k).querySelector('.sp'); b.classList.add('on'); s.onended=()=>{if(sample?.s==s){sample=null;b.classList.remove('on')}}; }
 function mixSync(k){ for(const[q]of k?[[k]]:SROW){ const e=$('s-'+q),r=e.querySelector('input[type=range]'),f=MIX.f[q]; r.value=MIX.v[q]??100; r.style.setProperty('--v',r.value/r.max*100+'%'); e.querySelector('output').textContent=r.value; e.classList.toggle('own',!!f);
@@ -41,7 +41,7 @@ function mixSync(k){ for(const[q]of k?[[k]]:SROW){ const e=$('s-'+q),r=e.querySe
 function dropOwn(id){ if(id&&!bakeOwn[id]){delete ownB[id];decoded.delete(id);ownDb('readwrite',s=>s.delete(id)).catch(()=>{})} }
 function swapSound(k,to){ const was=MIX.f[k]?.id; if(to) MIX.f[k]=to; else delete MIX.f[k]; if(was!=to?.id) dropOwn(was); keepMix();saveOpt();mixSync(k);mixLoad(k); }
 const OWNMAX=3e6, OWNALL=7e6; // a page has a size limit, and every player downloads what is saved into it
-async function ownFile(k,file){ const say=t=>{const e=$('s-'+k).querySelector('.sn');e.textContent=t;e.hidden=!t}; say(''); if(!au?.on){muted=false;setSound(true)}
+async function ownFile(k,file){ const say=t=>{const e=$('s-'+k).querySelector('.sn');e.textContent=t;e.hidden=!t}; say(''); if(!au?.on)setSound(true);
   if(file.size>OWNMAX) return say('Файл больше 3 МБ. Подойдёт MP3 или короткий отрывок.'); let sum=file.size; for(const q in MIX.f) if(q!=k&&MIX.f[q].id) sum+=ownB[MIX.f[q].id]?.byteLength||0; if(sum>OWNALL) return say('Свои звуки вместе больше 7 МБ. Уберите часть или сожмите в MP3.');
   let b; try{ b=await file.arrayBuffer(); if((await au.A.decodeAudioData(b.slice(0))).duration<.02) throw 0 }catch{ return say('Не удалось прочитать звук. Подойдут MP3, WAV, OGG, M4A.') }
   const id='u'+Date.now().toString(36)+(Math.random()*1296|0).toString(36); ownB[id]=b; try{await ownDb('readwrite',s=>s.put(b,id))}catch{say('Браузер не хранит файлы: звук пропадёт после перезагрузки, если не сохранить его в игру.')} swapSound(k,{own:file.name.slice(0,60),id}); preview(k); }

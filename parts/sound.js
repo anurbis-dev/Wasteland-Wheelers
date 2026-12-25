@@ -1,8 +1,8 @@
 /* ================= sound: CC0 recordings (audio/CREDITS.txt), pitched and mixed live ================= */
 const LOOPS={'engine-low':6.5,'engine-high':3.3,gravel:5,sand:5,'roll-sand':5,'roll-dirt':5,'roll-grass':5,'roll-gravel':5,wade:5,skid:2.9,wind:9,crickets:8,birds:12,falls:5,scrub:4,brush:5,reverse:4}, MUSIC=['music-drive','music-mood'], MLEN=53.333333, AMB=new Set(['wind','crickets','birds','falls']), SHOTS=['rock1','rock2','rock3','stone1','stone2','stone3','tree1','tree2','tree3','twig1','twig2','twig3','twig4','metal1','metal2','susp1','susp2','susp3','rattle1','rattle2','rattle3','crash','start','stop','land','pebble1','pebble2','pebble3','splash1','splash2','splash3','plunge1','plunge2','nitro','trick','crowd'];
 const raw={}, get=n=>raw[n]??=fetch(`audio/${n=='falls'?'water':n}.mp3`).then(r=>r.ok?r.arrayBuffer():null).catch(()=>null); for(const n of[...Object.keys(LOOPS),...SHOTS]) get(n);
-let au=null, muted=false; const coolS={};
-function soundIcon(){const on=!!au?.on;$('bSnd').setAttribute('aria-pressed',on);$('bSnd').innerHTML=`<svg class="i" viewBox="0 0 24 24"><path class="f" d="M3 9v6h4l6 5V4L7 9z"/>${on?'<path d="M16.500 8.500a5 5 0 0 1 0 7M19 5.500a9 9 0 0 1 0 13"/>':'<path d="M17 9.500l5 5M22 9.500l-5 5"/>'}</svg>`}
+let au=null; const coolS={};
+function soundIcon(){const on=au?.on&&OPT.vol>0;$('bSnd').innerHTML=`<svg class="i" viewBox="0 0 24 24"><path class="f" d="M3 9v6h4l6 5V4L7 9z"/>${on?'<path d="M16.500 8.500a5 5 0 0 1 0 7'+(OPT.vol<.5?'':'M19 5.500a9 9 0 0 1 0 13')+'"/>':'<path d="M17 9.500l5 5M22 9.500l-5 5"/>'}</svg>`}
 function setSound(on){
   if(on&&!au){ const A=new(window.AudioContext||window.webkitAudioContext)(),g=(v,to)=>{const n=A.createGain();n.gain.value=v;n.connect(to);return n},flt=(type,f,Q,to)=>{const n=A.createBiquadFilter();n.type=type;n.frequency.value=f;n.Q.value=Q;n.connect(to);return n};
     const comp=A.createDynamicsCompressor();comp.threshold.value=-14;comp.ratio.value=5;const lim=A.createDynamicsCompressor();lim.threshold.value=-5;lim.knee.value=4;lim.ratio.value=14;lim.attack.value=.002;lim.release.value=.12;
