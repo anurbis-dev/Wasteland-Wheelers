@@ -19,6 +19,7 @@ function engineStep(dt){ const go=input.gas>.1; if(!eng.on){ if(!go) eng.held=fa
   eng.spin=eng.run?damp(eng.spin,1,14,dt):Math.max(0,eng.spin-dt*1.7); if(!eng.run) input.gas=input.nitro=0; }
 const click=(id,fn)=>$(id).addEventListener('click',e=>{fn();e.currentTarget.blur()});
 click('go',()=>{fullscreen();setSound(true);BRAND.wipe(takeOver,{car:true})});click('bCam',nextCam);click('bAuto',()=>setAuto(!auto));click('bEng',()=>engine(!eng.on));click('bRst',()=>BRAND.wipe(()=>{reset(car.p.z);snap=true}));
+const viewReset=()=>{ if(viewOpt()){Object.assign(viewOpt(),{o:0,p:0},camMode?{f:0,h:0}:{d:1});saveOpt()} };
 /* The volumes hang under the sound button. They close on a touch elsewhere, a driving key, Escape, the menu and when the buttons fade out. */
 function volBox(on){ $('volBox').hidden=!on; $('bSnd').setAttribute('aria-expanded',on) }
 $('bSnd').addEventListener('click',e=>{ const on=$('volBox').hidden; if(on&&!au?.on)setSound(true); volBox(on); if(on&&!e.detail)$('q-vol').focus(); else $('bSnd').blur() }); // opened from the keyboard: the arrows go to the sliders
@@ -41,7 +42,7 @@ for(const[id,k]of[['gas','gas'],['brake','brake'],['nitro','nitro'],['hand','han
     else if(e.pointerId===oid&&e.pointerType=='mouse'&&e.buttons&4){ const dx=e.clientX-ox,dy=e.clientY-oy; ox=e.clientX;oy=e.clientY;moved=99; if(camMode==4) seatDrag(dx,dy); else zoom(Math.exp(-(Math.abs(dx)>Math.abs(dy)?dx:-dy)*.005)) } // middle button: right or up brings the camera closer, left or down moves it away
     else if(e.pointerId===oid){moved+=Math.abs(e.clientX-ox)+Math.abs(e.clientY-oy);orbitBy((e.clientX-ox)*(camMode==4?.005:.008),(e.clientY-oy)*.004);ox=e.clientX;oy=e.clientY} });
   const up=e=>{if(e.pointerId===sid){sid=null;touch.steer=0;knob.style.transform=''}if(e.pointerId===pid){pid=null;keep()}
-    if(e.pointerId===oid){oid=null;orbitHold=false;pid=null; const t=performance.now(); if(moved>6)keep(); else if(t-tapT<350&&viewOpt()){Object.assign(viewOpt(),{o:0,p:0},camMode?{f:0,h:0}:{d:1});saveOpt()} tapT=t}};
+    if(e.pointerId===oid){oid=null;orbitHold=false;pid=null; const t=performance.now(); if(moved>6)keep(); else if(t-tapT<350&&viewOpt())viewReset(); tapT=t}};
   for(const t of['pointerup','pointercancel','lostpointercapture']) addEventListener(t,up,true);
   /* The release of a finger can get lost (another window, full screen, a system gesture). A forgotten finger would turn every
      new drag into a pinch, so whatever the browser no longer reports as touching is let go. */
