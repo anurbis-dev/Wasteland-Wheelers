@@ -3229,7 +3229,7 @@ function padStep(dt){
   if(on||demo||vb){ const w=Object.keys(PDIR).find(k=>d.was[k])||flick; if(w!=padDir){ if(w&&w==flick&&!d.was[w]&&(on||vb||w=='left'||w=='right')) on?padMenu(w):padPress(w); padDir=w;padRep=.45 } else if((on||vb)&&w&&(padRep-=dt)<=0){padRep=.09;on?padMenu(w):padVol(w)} if(on||demo){ if(padLook) padLook=orbitHold=false; return } } else padDir='';
   if(!s.l3||padEat.has('l3')) padHold=0; else if((padHold+=dt)>.5){ padEat.add('l3'); engine(!eng.on) } // held, because a stick is easily pressed by accident in a hard turn
   const v=k=>padEat.has(k)?0:s[k], push=k=>{const x=v(k);return x<.06?0:x};
-  pad.steer=d.kind=='wheel'?clamp(-dead(s.lx,.008)*2.4,-1,1):-Math.sign(s.lx)*Math.abs(dead(s.lx,.13))**1.35; if(!d.lay.includes('a0')||d.kind=='pad') pad.steer=clamp(pad.steer+v('left')-v('right'),-1,1);
+  pad.steer=d.kind=='wheel'?clamp(-dead(s.lx,.008)*2.4,-1,1):-Math.sign(s.lx)*Math.abs(dead(s.lx,.13))**1.35; if(!d.lay.includes('a0')) pad.steer=clamp(v('left')-v('right'),-1,1); // the cross is for menus and actions, it steers only a device that has no stick
   pad.gas=Math.max(push('rt'),v('a')>.5?1:0); pad.brake=Math.max(push('lt'),v('x')>.5?1:0); pad.hand=v('b')>.5||v('lb')>.5?1:0; pad.nitro=v('rb')>.5?1:0;
   if(d.kind=='stick'){ const y=dead(s.ly,.13); pad.gas=Math.max(pad.gas,-y);pad.brake=Math.max(pad.brake,y) }
   if(auto&&(Math.abs(pad.steer)>.25||pad.gas>.2||pad.brake>.2||pad.hand||pad.nitro)) setAuto(false);
