@@ -85,7 +85,9 @@ function freeRock(o,ci){ const M=rockM(o),e=new THREE.Euler(o.b[0]*.6,o.a,o.b[1]
 function winchHook(a){ if(!a) return; WIN.b=WIN.fix=null; if(a.b){WIN.b=a.b;WIN.at.copy(a.b.hooks[a.i])} else if(a.o){WIN.b=freeRock(a.o,a.ci);WIN.at.set(0,0,0)} else WIN.fix=V(a.x,a.y,a.z);
   WIN.name=aimName(a); WIN.fly=0;WIN.back=0;WIN.T=0;WIN.reel=0; anchor(wA); WIN.d=WIN.L=wA.distanceTo(wC.set(a.x,a.y,a.z)); play('metal2',.35,1.5,0,.1); }
 function winchOff(quiet){ if(!hooked()) return; WIN.b=WIN.fix=null; WIN.T=WIN.reel=0; WIN.hold=false; WIN.back=quiet?0:1; if(!quiet) play('metal1',.3,1.6,0,.1); }
-addEventListener('action',()=>{ if(demo||!OPT.winch||auto) return; if(hooked()) winchOff(); else winchHook(aim); });
+// one button for all: a press hooks, holding it reels, a short press lets a hooked load go
+const WTAP=.25; let wTap=false,wHeld=0;
+addEventListener('action',()=>{ wTap=false;wHeld=0; if(demo||!OPT.winch||auto) return; if(hooked()) wTap=true; else winchHook(aim); });
 /* --- the winch on the bumper: height and nose of every car, width --- */
 const WMOUNT=[[.76,2.47,.62],[.58,2.55,.44],[.74,3.25,.66]], winchG=[], OR=0xf0641c;
 const hookM=new THREE.Mesh(new Geo().add(new THREE.TorusGeometry(.050,.014,6,14,4.6),0xc8ccd0,new THREE.Matrix4().makeRotationZ(-2.2)).box(0xd03a1a,0,.075,0,.045,.06,.04).geo(),loadMat({metalness:.6,roughness:.4}));
@@ -119,7 +121,8 @@ function loadDone(b){ if(b.k=='wreck'){ const wl=waterLevel(b.p.z); if(Math.hypo
 function winchStep(dt){ if((loadT-=dt)<=0){ loadT=.3; loadsStream(); for(const b of loads.values()) if(b.on&&b.awake) loadDone(b) }
   for(const b of loads.values()) if(b.on&&b.awake){ if((b.nt=(b.nt+1)%3)==0) loadNormals(b); const pull=WIN.b===b&&WIN.T>150; b.still=!pull&&b.v.lengthSq()<.006&&b.w.lengthSq()<.012?b.still+dt:0; if(b.still>.6) sleep(b); if(b.p.y<at(b.p.z).b-20||!isFinite(b.p.x)){ sleep(b); b.p.copy(b.home); b.q.identity() } }
   if(!OPT.winch||demo||auto){ winchOff(); aim=null; if(!demo&&!auto&&!OPT.winch&&(tipT-=dt)<=0){ tipT=1; const b=[...loads.values()].find(b=>b.on&&!b.done&&!b.tip&&near2(b,car.p,13)); if(b&&car.v.length()<7){ b.tip=true;tipT=20;padSay('Поможет лебёдка: меню, «Гараж»') } } winchHud(); return }
-  WIN.reel=hooked()&&WIN.fly>=1&&(keys.q||touch.reel||pad.reel)?1:0;
+  if(keys.q||touch.reel||pad.reel) wHeld+=dt; else { if(wTap&&wHeld<WTAP) winchOff(); wTap=false;wHeld=0 }
+  WIN.reel=hooked()&&WIN.fly>=1&&wHeld>=WTAP?1:0;
   if(hooked()){ if(WIN.fly<1){ WIN.fly=Math.min(1,WIN.fly+dt/.4); if(WIN.fly>=1){ anchor(wA); if(WIN.b) wB.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else wB.copy(WIN.fix); WIN.L=wA.distanceTo(wB)+.25; play('metal1',.55,1.15,0,.1) } }
     else if(WIN.L>WLEN||WIN.d>WLEN+1){ winchOff(); padSay('Трос кончился') } if(WIN.fix&&WIN.reel) parked=false; aim=null }
   else if((aimT-=dt)<=0){ aimT=.12; aim=findAim() }
@@ -134,9 +137,8 @@ function loadShade(L,x,z){ const C_=[]; for(const b of loads.values()){ if(!b.on
 /* --- buttons --- */
 let hudK=''; const mkP=V();
 function winchHud(){ const h=hooked(),a=h?null:aim,on=!!(h||a)&&!demo,e=$('winch'),m=$('wMark'); if(e.hidden!==!on){ e.hidden=!on; if(!on) touch.reel=0 } m.hidden=!on||h; if(!on){hudK='';return}
-  const pd=$('ui').classList.contains('pad')&&padCur, K=pd?[KEYN[padCur.brand].x,'▶']:['E','Q'], t=h?WIN.name+' · '+Math.round(WIN.d)+' м':aimName(a), k=t+h+K; if(k!==hudK){ hudK=k; $('wName').textContent=t; $('wReel').hidden=!h; $('wHook').setAttribute('aria-pressed',h); $('wHookT').textContent=h?'Отцепить':'Зацепить'; e.querySelectorAll('kbd').forEach((q,i)=>q.textContent=K[i]) }
-  $('wPull').style.transform=`scaleX(${h?clamp(WIN.T/WPULL,0,1):0})`; $('wReel').classList.toggle('on',!!WIN.reel);
+  const t=h?WIN.name+' · '+Math.round(WIN.d)+' м':aimName(a),w=$('wHook'); if(t+h!==hudK){ hudK=t+h; $('wName').textContent=t; w.classList.toggle('hooked',h); w.setAttribute('aria-label',h?'Нажать: отцепить, держать: тянуть':'Зацепить') }
+  $('wPull').style.transform=`scaleX(${h?clamp(WIN.T/WPULL,0,1):0})`; w.classList.toggle('on',!!WIN.reel);
   if(!h){ mkP.set(a.x,a.y,a.z).project(cam); m.hidden=mkP.z>1||Math.abs(mkP.x)>1.05||Math.abs(mkP.y)>1.05; m.style.transform=`translate(${(mkP.x*.5+.5)*innerWidth}px,${(.5-mkP.y*.5)*innerHeight}px)` } }
-click('wHook',()=>action());
-{ const b=$('wReel'),off=()=>{touch.reel=0}; b.addEventListener('pointerdown',e=>{e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch.reel=1}); for(const t of['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,off); addEventListener('blur',off); }
-
+{ const b=$('wHook'),off=()=>{touch.reel=0}; b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch.reel=1;action()}); for(const t of['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,off); addEventListener('blur',off);
+  b.addEventListener('click',e=>{if(!e.detail)action()}); b.addEventListener('contextmenu',e=>e.preventDefault()); } // a click without a pointer comes from the keyboard or a screen reader
