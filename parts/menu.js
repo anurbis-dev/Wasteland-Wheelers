@@ -6,8 +6,8 @@ function canFull(){const e=document.documentElement;return !!(document.fullscree
 function fullscreen(){ if(!OPT.fs||!canFull()||document.fullscreenElement||document.webkitFullscreenElement) return; const e=document.documentElement; try{const p=(e.requestFullscreen||e.webkitRequestFullscreen).call(e,{navigationUI:'hide'});p?.catch?.(()=>{})}catch{} }
 function pickCar(i){ setCar(i); OPT.car=carId; saveOpt(); showCar(); if(demo){camMode=3;shot=1;shotT=9} else {car.v.multiplyScalar(.5);tick(1/60);snap=true} cabWarm(); }
 function showCar(){ $('cName').textContent=SPECS[carId].name;document.querySelectorAll('.carB').forEach((b,i)=>b.setAttribute('aria-pressed',i==carId)); }
-function applyOpt(){ const c=$('ui').classList;c.toggle('noTrick',!OPT.tricks||!TRICKS);c.toggle('noZone',!OPT.zone);c.toggle('noGauge',!OPT.gauge); if(!OPT.zone)$('zone').classList.remove('on'); if(!OPT.tricks)$('trick').classList.remove('on'); volumes(); }
-function menu(on){ volBox(false); $('menu').classList.toggle('on',on); $('menu').inert=!on; if(!on&&au){sampleN++;hushSample()} if(!on&&gfxOpen) tab('car'); $('bMenu').setAttribute('aria-expanded',on); paused=on&&!demo; for(const k in keys)keys[k]=0; touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0;
+function applyOpt(){ const c=$('ui').classList;c.toggle('noTrick',!OPT.tricks||!TRICKS);c.toggle('noZone',!OPT.zone);c.toggle('noGauge',!OPT.gauge); if(!OPT.zone)$('zone').classList.remove('on'); if(!OPT.tricks)$('trick').classList.remove('on'); volumes(); winchFit(); }
+function menu(on){ volBox(false); $('menu').classList.toggle('on',on); $('menu').inert=!on; if(!on&&au){sampleN++;hushSample()} if(!on&&gfxOpen) tab('car'); $('bMenu').setAttribute('aria-expanded',on); paused=on&&!demo; for(const k in keys)keys[k]=0; touch.reel=touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0;
   if(paused&&au) for(const n in au.L) if(!AMB.has(n)) au.L[n].g.gain.setTargetAtTime(0,au.A.currentTime,.08); if(on) $('t-car').focus({preventScroll:true}); else {$('bMenu').blur();$('mClose').blur()} }
 /* graphics tab */
 let gfxOpen=false;
@@ -56,7 +56,7 @@ function buildMenu(){ $('o-tricks').hidden=!TRICKS; buildMix(); buildGfx();
     for(const r of[o,q]){ r.addEventListener('input',()=>{OPT[k]=r.value/100;v();volumes();soundIcon()}); r.addEventListener('change',()=>{saveOpt();if(!au?.on)setSound(true);if(k=='sfx'||k=='vol')play('stone2',.8)}) } }
   { const r=$('o-day'),v=()=>{r.style.setProperty('--v',r.value+'%');const m=dayRate?3.5/dayRate:0; r.nextElementSibling.textContent=!m?'стоп':m<9.5?m.toFixed(1).replace('.',',')+' мин':Math.round(m)+' мин'}; r.value=Math.round(OPT.day*100);v();
     r.addEventListener('input',()=>{OPT.day=r.value/100;dayPace();v()}); r.addEventListener('change',saveOpt); }
-  for(const k of['fs','tricks','zone','gauge','lens','invX','invY']){ const b=$('o-'+k),v=()=>b.setAttribute('aria-checked',!!OPT[k]); if(k=='fs'&&!canFull()){b.disabled=true;OPT.fs=false;$('fsNote').hidden=false} v();
+  for(const k of['fs','tricks','zone','gauge','lens','winch','invX','invY']){ const b=$('o-'+k),v=()=>b.setAttribute('aria-checked',!!OPT[k]); if(k=='fs'&&!canFull()){b.disabled=true;OPT.fs=false;$('fsNote').hidden=false} v();
     b.addEventListener('click',()=>{OPT[k]=!OPT[k];v();saveOpt();applyOpt(); if(k=='fs'){if(OPT.fs)fullscreen();else if(document.fullscreenElement)document.exitFullscreen().catch(()=>{})}}); }
   click('bMenu',()=>menu(!$('menu').classList.contains('on')));$('mClose').addEventListener('click',()=>menu(false));$('menu').addEventListener('pointerdown',e=>{if(e.target==$('menu'))menu(false)});
   $('cPrev').addEventListener('click',()=>swapTo(shownCar()+2));$('cNext').addEventListener('click',()=>swapTo(shownCar()+1)); $('menu').inert=true; showCar(); applyOpt(); }

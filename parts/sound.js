@@ -57,7 +57,7 @@ function rolling(dt,sp){ const X=snd.rollMix, w=car.wheels[rollW=(rollW+1)%NW];
     groundInfo(x,z,groundAt(x,z)); const g=w.rock?0:clamp(GC[3]*1.2,0,1),so=sstep(.22,.62,softAt(x,z)); E[2]=g;E[3]=(1-g)*st;E[0]=(1-g)*(1-st)*so;E[1]=(1-g)*(1-st)*(1-so); }
   let q=0,n=0; const M=[0,0,0,0]; for(const w of car.wheels) if(w.con&&w.ear){ const k=1-Math.min(1,w.wet*6)*.9; q+=k*Math.pow(clamp((Math.min(sp,Math.abs(w.om)*w.r+sp*.5)-.15)/16,0,1.5),.75)/NW; for(let i=0;i<4;i++) M[i]+=w.ear[i]; n++ }
   if(n){ const k=1-Math.exp(-9*dt); for(let i=0;i<4;i++) X[i]+=(M[i]/n-X[i])*k } rollK=damp(rollK,q,q>rollK?12:9,dt); snd.roll=rollK; }
-let revK=0,revR=1,steerWas=0,scrubK=0,scrubR=1;
+let reelK=0,dragK=0,revK=0,revR=1,steerWas=0,scrubK=0,scrubR=1;
 let gear=0,rpm=.2,shiftT=0,wasBoost=false;
 function sound(dt){
   const om=Math.abs(car.wheels[2].om+car.wheels[3].om)*.5*car.wheels[2].r/.56, UPS=[15,28,42,99],DN_=[0,11,22,35],TOP=[17,31,46,66];
@@ -72,14 +72,16 @@ function sound(dt){
   const v=clamp(sp/28,0,1.2),s=at(car.p.z),ad=Math.abs(car.p.x-s.c),stony=clamp(.16+s.rk*.75+s.tn*.4+sstep(8,16,ad)*(1-s.pl*.8)*.5-s.sm*.1,0,1)*(wet>.05?.2:1);
   const lay=(n,g,r,f)=>{const l=L[n];if(!l)return;set(l.g.gain,g,.06);set(l.s.playbackRate,r,.08);if(f)set(l.f.frequency,f,.08)};
   const X=snd.slideMix,sl=n=>slideK*X[n],sv=Math.min(1,sp/3); // sliding downhill opens the same loops, never quieter than they already are
-  lay('sand',Math.max(con*(v*.25+slip*.45)*(1-stony*.5)*(wet>.05?.3:1),sl(0)*.6),.62+v*.62+sl(0)*.12,900+v*4200+sl(0)*(700+1300*sv));
-  lay('gravel',Math.max(con*stony*(Math.pow(v,.8)*.35+slip*.5+Math.min(.3,rough*.10)),sl(1)*.55),.65+v*.55,1800+v*7000+sl(1)*1500*(1+sv));
+  { let q=0; for(const b of loads.values()) if(b.on&&b.awake&&b.con) q=Math.max(q,clamp(Math.hypot(b.v.x,b.v.z)/2.5,0,1)*clamp(1.2-Math.hypot(b.p.x-car.p.x,b.p.z-car.p.z)/40,0,1)*(1-b.wet)); dragK=damp(dragK,q,9,dt); snd.drag=dragK }
+  lay('sand',Math.max(dragK*.5,con*(v*.25+slip*.45)*(1-stony*.5)*(wet>.05?.3:1),sl(0)*.6),.62+v*.62+sl(0)*.12,900+v*4200+sl(0)*(700+1300*sv));
+  lay('gravel',Math.max(dragK*.4,con*stony*(Math.pow(v,.8)*.35+slip*.5+Math.min(.3,rough*.10)),sl(1)*.55),.65+v*.55,1800+v*7000+sl(1)*1500*(1+sv));
   // every ground at its own level, so that they are equally clear over the engine; faster is brighter and higher
   ['sand','dirt','grass','gravel'].forEach((n,i)=>lay('roll-'+n,rollK*Math.sqrt(snd.rollMix[i])*ROLLV[i],.68+v*.50,2200+v*11000));
   lay('skid',con*clamp(slip-.55,0,1.2)*.22*(1-stony*.5),.62+v*.25,2600);
   // reverse gear whines with the speed, louder under power; with the engine off nothing drives the gearbox
   { const back=-car.v.dot(fw),q=eng.run&&car.thr<.2&&back>.15&&up.y>.3?sstep(.1,1.8,back)*(.45+.55*(car.rev||0)):0; if(revK<.02&&q>.02) revR=(.96+Math.random()*.08)*Math.pow(kM,-.3);
-    revK=damp(revK,q,q>revK?9:7,dt); snd.rev=revK; snd.revR=revR*clamp(.22+back*.17,.22,2.2); lay('reverse',revK*.5,snd.revR,1500+back*420+(car.rev||0)*1400); }
+    revK=damp(revK,q,q>revK?9:7,dt); snd.rev=revK; snd.revR=revR*clamp(.22+back*.17,.22,2.2); const rl=WIN.reel&&WIN.L>1.6?1:0,ld=WIN.T/WPULL; reelK=damp(reelK,rl,rl?14:18,dt); snd.reel=reelK; // the winch is the same kind of gear whine, higher and labouring under load
+    lay('reverse',Math.max(revK*.5,reelK*(.34+.22*ld)),reelK>revK?1.75-.65*ld:snd.revR,reelK>revK?3200:1500+back*420+(car.rev||0)*1400); }
   // tyres turned on the spot; once the car rolls the other sounds cover it
   { const rate=Math.abs(car.steer-steerWas)/Math.max(dt,.001),q=con*Math.pow(clamp(rate/1.6,0,1),.7)*(1-sstep(.4,2,sp))*(wet>.05?.35:1); steerWas=car.steer; if(scrubK<.02&&q>.02) scrubR=(.88+Math.random()*.24)*Math.pow(kM,-.15);
     scrubK=damp(scrubK,q,q>scrubK?25:9,dt); snd.scrub=scrubK; lay('scrub',scrubK*1.05,scrubR*(.85+.25*scrubK),1600+stony*3200+scrubK*1500); }

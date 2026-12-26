@@ -18,7 +18,7 @@ function knock(v,kind,o,k,pan){ const fresh=physT-(o[k]??-9)>.22; o[k]=physT; if
 const input={steer:0,gas:0,brake:0,hand:0,nitro:0};
 function normalAt(x,z,o){const e=.35;return o.set(groundAt(x-e,z)-groundAt(x+e,z),2*e,groundAt(x,z-e)-groundAt(x,z+e)).normalize()}
 function reset(z){ const s={...at(z)},s1=at(z+4).c; car.p.set(s.c,0,z); car.q.setFromAxisAngle(UP,Math.atan2(s1-s.c,4)); 
-  let y=-1e9;for(let a=-2;a<=2;a+=.5)for(let b=-1.2;b<1.3;b+=.6)y=Math.max(y,groundAt(s.c+b,z+a)); car.p.y=y+COMY+.12; car.v.set(0,0,0);car.w.set(0,0,0);car.flip=0;
+  let y=-1e9;for(let a=-2;a<=2;a+=.5)for(let b=-1.2;b<1.3;b+=.6)y=Math.max(y,groundAt(s.c+b,z+a)); car.p.y=y+COMY+.12; car.v.set(0,0,0);car.w.set(0,0,0);car.flip=0; winchOff(true);
   for(const w of car.wheels){w.s=w.s0-.05;w.sv=0;w.om=0;w.pv=0;w.sq=0;w.hold=false} }
 function step(h){ physT+=h;
   f.set(0,-M*G,0);T.set(0,0,0);
@@ -27,11 +27,11 @@ function step(h){ physT+=h;
   car.thr=damp(car.thr,input.gas,9,h);
   const wantRev=eng.run&&input.brake>.1&&vf<1.5&&input.gas<.1; // with the engine off the pedal only brakes
   car.rev=wantRev?input.brake:0;
-  let drive=car.thr*Math.min(spec.F,(boost?1.8:1)*spec.P/Math.max(4,Math.abs(vf)))*(boost?1.35:1); if(wantRev) drive=-input.brake*6000*kM*clamp(1+vf/9,0,1);
+  let drive=car.thr*Math.min(spec.F,(boost?1.8:1)*spec.P/Math.max(4,Math.abs(vf)))*(boost?1.35:1); if(wantRev) drive=-input.brake*6000*kM*(1+.9*clamp(WIN.T/2500,0,1))*clamp(1+vf/9,0,1);
   // Off the gas the drivetrain holds the car back: it takes up the pull of the slope and a little more, so a car never gains speed downhill by itself
   // and stops in the end. Only where the ground is too steep to hold a car it keeps slipping down at walking pace.
-  let coast=0; if(!wantRev&&input.gas<.05){ const dn=clamp(Math.abs(vf)<.3?Math.abs(fw.y):-fw.y*Math.sign(vf),0,.9),vc=dn>.42?.7+2*(dn-.42):0; coast=Math.max(900*sstep(2.5,1,sp),406*(.6+G*dn))*(vc?lerp(.5,1,Math.min(1,sp/vc)):1); }
-  const pedal=wantRev?0:input.brake*3000,brake=Math.max(pedal,coast)*kM*4/NW; car.brk=Math.max(pedal,sp<1.5?coast:0)*kM*4/NW; // the tail lights follow the pedal
+  let coast=0; if(!wantRev&&!(WIN.fix&&WIN.reel)&&input.gas<.05){ const dn=clamp(Math.abs(vf)<.3?Math.abs(fw.y):-fw.y*Math.sign(vf),0,.9),vc=dn>.42?.7+2*(dn-.42):0; coast=Math.max(900*sstep(2.5,1,sp),406*(.6+G*dn))*(vc?lerp(.5,1,Math.min(1,sp/vc)):1); }
+  const pedal=Math.max(wantRev?0:input.brake*3000,WIN.hold?5200:0),brake=Math.max(pedal,coast)*kM*4/NW; car.brk=Math.max(pedal,sp<1.5?coast:0)*kM*4/NW; // the tail lights follow the pedal
   const maxA=lerp(.60,.15,clamp((sp-4)/30,0,1)); car.steer=damp(car.steer,input.steer*maxA,8,h);
   let ground=0,scrape=false;
   for(let i=0;i<NW;i++){ const w=car.wheels[i],front=w.front,o=car.wheels[i^1],WR0=w.r,SREST=w.s0,SMAX=SREST+BUMP,SMIN=SREST-DROOP;
@@ -88,6 +88,7 @@ function step(h){ physT+=h;
   { let d=0,c=0; for(const w of car.wheels){ d+=Math.min(1,w.wet/.30)/NW; if(w.wet>.02) c+=Math.min(1,Math.abs(w.om*w.r-vf)/9)/NW; } car.afloat=damp(car.afloat||0,d,2.5,h); car.churn=damp(car.churn||0,c,4,h); car.bob=((car.bob||0)+h)%628.3185;
     const lift=1-ground/NW,k=car.afloat*(1-.7*clamp(sp/14,0,1))*(1+.5*car.churn)*(1-.75*lift)*kM,b=car.bob; if(lift>0&&car.afloat>.05){ t1.copy(car.w).addScaledVector(up,-car.w.dot(up)); T.addScaledVector(t1,-3200*kM*lift*car.afloat).addScaledVector(t1.crossVectors(up,UP),5000*kM*lift*car.afloat); } // off the bed only the water holds it level
     if(k>.01&&up.y>.5){ T.addScaledVector(fw,k*1350*(Math.sin(b*3.1)+.45*Math.sin(b*4.7+1.3))).addScaledVector(lf,k*2000*(Math.sin(b*2.5+1)+.45*Math.sin(b*3.9))); f.y+=k*1100*Math.sin(b*4.3); } }
+  winchPhys(h);
   // drag and light driver assists
   if(ground&&up.y<.90){ t1.crossVectors(up,UP); T.addScaledVector(t1,15000*kM).addScaledVector(fw,-1800*kM*car.w.dot(fw)); }
   f.addScaledVector(car.v,-(45+1.5*sp)*spec.drag); { // stability assist: turn the nose back towards the direction of travel (off with the handbrake)
