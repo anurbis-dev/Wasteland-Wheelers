@@ -3,7 +3,7 @@ name: Tests
 # All checks after every update of main. Before a merge only the related ones run: npm run test:changed
 on:
   push:
-    branches: [main, claude/upbeat-turing-98iqwr]
+    branches: [main]
     paths-ignore: ['**.md']
   workflow_dispatch:
 
