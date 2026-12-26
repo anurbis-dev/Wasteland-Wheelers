@@ -4,11 +4,11 @@ function setAuto(v){auto=v;if(v)engine(true);$('bAuto').setAttribute('aria-press
 // the player starts from a standstill; until the first pedal the parking brake holds the car on slopes
 let parked=false;
 function takeOver(){demo=false;engine(true,true);swapEnd();cabWarm();reset(car.p.z);parked=true;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;setSound(true)}
-// the action (E, X on a gamepad): the winch listens to it and hooks or lets go, see winch.js
+// the action (E, X on a gamepad): the winch listens to it and hooks, held it reels, a short press lets go, see winch.js
 const action=()=>dispatchEvent(new Event('action'));
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
-addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)action(); if(e.code=='KeyQ'&&!demo)keys.q=1; if(e.code=='KeyI'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
-addEventListener('keyup',e=>{if(e.code=='KeyQ')keys.q=0;const k=KM[e.code];if(k)keys[k]=0});
+addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo){keys.q=1;action()} if(e.code=='KeyI'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
+addEventListener('keyup',e=>{if(e.code=='KeyE')keys.q=0;const k=KM[e.code];if(k)keys[k]=0});
 addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.reel=touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
 /* The engine: on is what the driver wants, run says it turns by itself, t counts the starter down. Stopping it switches the autopilot off;
    a new press on the gas or nitro starts it again, so nobody gets stuck with a silent car. */
