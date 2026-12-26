@@ -2,7 +2,7 @@
    Loads are rigid bodies: stuck buggies, logs and pipes from findsAt() in world.js, and boulders, which leave the scenery when the hook takes them.
    A load rests on a few balls (pts) that touch the ground; it sleeps, and costs nothing, until the rope or a car moves it.
    WIN: the rope. b: the load, fix: a point of something that never moves (a tree, a cliff, a big stone), L: rope that is out, T: its pull in newtons. */
-const WLEN=26, WREACH=21, WPULL=15000, WK=70000, WIN={b:null,fix:null,at:V(),name:'',L:0,T:0,d:0,fly:0,back:0,reel:0,hold:false,spin:0,end:V(),a:V()}, loads=new Map(), loadG=new THREE.Group(); scene.add(loadG);
+const WLEN=26, WREACH=21, WPULL=15000, WK=70000, WIN={b:null,fix:null,at:V(),name:'',L:0,T:0,d:0,fly:0,bow:0,back:0,reel:0,hold:false,spin:0,end:V(),a:V()}, loads=new Map(), loadG=new THREE.Group(); scene.add(loadG);
 const hooked=()=>!!(WIN.b||WIN.fix), wA=V(),wB=V(),wC=V(),wD=V(),wE=V(),wF=V(),wTq=V(),wN=V(),wQ=new THREE.Quaternion(),wM=new THREE.Matrix4();
 /* material of a load: vertex colours, light of the place it is in; lit: how much sun gets there */
 function loadMat(o){ const lit={value:1},m=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,roughness:.8,metalness:.12,...o}); m.lit=lit; m.customProgramCacheKey=()=>'load';
@@ -83,7 +83,7 @@ function freeRock(o,ci){ const M=rockM(o),e=new THREE.Euler(o.b[0]*.6,o.a,o.b[1]
   for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]]){ const l=.93/Math.hypot(x,y,z); b.pts.push(pt(x*l*S.x,y*l*S.y,z*l*S.z,.05)) }
   b.q.setFromEuler(e); b.p.set(o.x,o.y+o.h*.25,o.z); b.home.copy(b.p); for(const p of b.pts){ wC.copy(p.c).applyQuaternion(b.q).add(b.p); b.sink=Math.max(b.sink,groundAt(wC.x,wC.z)-wC.y+p.r-.01) } b.fade=o.r*1.6; o.kind=-1; o.im.frustumCulled=false; loads.set(b.key,b); return b; }
 function winchHook(a){ if(!a) return; WIN.b=WIN.fix=null; if(a.b){WIN.b=a.b;WIN.at.copy(a.b.hooks[a.i])} else if(a.o){WIN.b=freeRock(a.o,a.ci);WIN.at.set(0,0,0)} else WIN.fix=V(a.x,a.y,a.z);
-  WIN.name=aimName(a); WIN.fly=0;WIN.back=0;WIN.T=0;WIN.reel=0; anchor(wA); WIN.d=WIN.L=wA.distanceTo(wC.set(a.x,a.y,a.z)); play('metal2',.35,1.5,0,.1); }
+  WIN.name=aimName(a); WIN.fly=0;WIN.bow=1;WIN.back=0;WIN.T=0;WIN.reel=0; anchor(wA); WIN.d=WIN.L=wA.distanceTo(wC.set(a.x,a.y,a.z)); play('metal2',.35,1.5,0,.1); }
 function winchOff(quiet){ if(!hooked()) return; WIN.b=WIN.fix=null; WIN.T=WIN.reel=0; WIN.hold=false; WIN.back=quiet?0:1; if(!quiet) play('metal1',.3,1.6,0,.1); }
 // one button for all: a press hooks, holding it reels, a short press lets a hooked load go
 const WTAP=.25; let wTap=false,wHeld=0;
@@ -105,11 +105,11 @@ const RN=26,RS_=5,ropeG=new THREE.BufferGeometry(),ropeP=new Float32Array((RN+1)
 const ropeM=new THREE.Mesh(ropeG,loadMat({roughness:.7})); ropeM.frustumCulled=false; ropeM.castShadow=true; scene.add(ropeM); loadG.add(hookM);
 function ropeDraw(dt){ const on=OPT.winch&&(hooked()||WIN.back>0); hookM.visible=!!OPT.winch&&!demo||on; WIN.back=Math.max(0,WIN.back-dt/.45); if(hookM.visible) anchor(WIN.a);
   if(!on){ ropeG.setDrawRange(0,0); if(hookM.visible){hookM.position.copy(WIN.a).addScaledVector(up,-.045).addScaledVector(fw,.012);hookM.quaternion.copy(car.q)} return }
-  const A=WIN.a,E=WIN.end; if(hooked()){ if(WIN.b) E.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else E.copy(WIN.fix) } const t=hooked()?sstep(0,1,WIN.fly):WIN.back; wB.copy(A).lerp(E,t); if(WIN.fly<1&&hooked()) wB.y+=Math.sin(t*Math.PI)*1.1;
-  const d=A.distanceTo(wB),sag=hooked()&&WIN.fly>=1?Math.min(1.6,Math.sqrt(Math.max(0,WIN.L-d)*d*.375)+.004*d*sstep(3000,0,WIN.T)):.12*d*.3; hookM.position.copy(wB);
-  for(let i=0;i<=RN;i++){ const u=i/RN,q=ropeL[i].copy(A).lerp(wB,u); q.y-=4*sag*u*(1-u); if(i&&i<RN) q.y=Math.max(q.y,Math.min(groundAt(q.x,q.z)+.025,q.y+2.5)) }
+  const A=WIN.a,E=WIN.end; if(hooked()){ if(WIN.b) E.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else E.copy(WIN.fix) } const t=hooked()?WIN.fly:WIN.back; wB.copy(A).lerp(E,t); const air=hooked()&&WIN.fly<1; if(!air) WIN.bow=Math.max(0,WIN.bow-dt/.35); const arc=hooked()?clamp(.4+A.distanceTo(E)*.09,.6,2.2)*4*WIN.bow**2:0; wB.y+=arc*t*(1-t); // the hook is thrown along an arc, the rope trails behind it and then falls
+  const d=A.distanceTo(wB),sag=air?0:hooked()&&WIN.fly>=1?Math.min(1.6,Math.sqrt(Math.max(0,WIN.L-d)*d*.375)+.004*d*sstep(3000,0,WIN.T)):.12*d*.3; hookM.position.copy(wB);
+  for(let i=0;i<=RN;i++){ const u=i/RN,q=ropeL[i].copy(A).lerp(wB,u); q.y+=arc*u*t*(t*(1-u)); q.y-=4*sag*u*(1-u); if(i&&i<RN) q.y=Math.max(q.y,Math.min(groundAt(q.x,q.z)+.025,q.y+2.5)) }
   wD.copy(wB).sub(A).normalize(); wC.crossVectors(wD,UP).normalize(); wE.crossVectors(wC,wD); const r=.0145; ropeM.position.copy(A); for(let i=0;i<=RN;i++){ const q=ropeL[i]; for(let j=0;j<RS_;j++){ const a=j/RS_*6.2832,c=Math.cos(a)*r,s=Math.sin(a)*r,o=(i*RS_+j)*3; ropeP[o]=q.x-A.x+wC.x*c+wE.x*s;ropeP[o+1]=q.y-A.y+wC.y*c+wE.y*s;ropeP[o+2]=q.z-A.z+wC.z*c+wE.z*s } }
-  ropeG.attributes.position.needsUpdate=true; ropeG.setDrawRange(0,RN*RS_*6); hookM.quaternion.setFromUnitVectors(wN.set(0,1,0),wD.negate()); hookM.material.lit.value=ropeM.material.lit.value=U.uCar.value; }
+  ropeG.attributes.position.needsUpdate=true; ropeG.setDrawRange(0,RN*RS_*6); hookM.quaternion.setFromUnitVectors(wN.set(0,1,0),wD.copy(ropeL[RN-1]).sub(wB).normalize()); hookM.material.lit.value=ropeM.material.lit.value=U.uCar.value; }
 /* --- every frame --- */
 function loadMesh(b){ if(b.mesh||b.k=='rock') return; b.mesh=new THREE.Mesh(shapeOf(b.k=='wreck'?'w'+b.kind:b.k),loadMat(b.k=='pipe'?{metalness:.35,roughness:.6}:{})); b.mesh.castShadow=b.mesh.receiveShadow=true; loadG.add(b.mesh); if(b.k=='wreck'){ const s=SPECS[b.kind]; b.lamp=glow(b.mesh,0,s.ws[1][0]-s.com+.16,s.ws[1][1]-.35,.5,0xff8a1c) } b.lit=0; }
 function dropLoad(b){ b.on=false; if(WIN.b===b) winchOff(true); if(b.mesh){ loadG.remove(b.mesh); b.mesh.material.dispose(); b.lamp?.material.dispose(); b.mesh=b.lamp=null } if(b.k=='rock') loads.delete(b.key); }
@@ -123,7 +123,7 @@ function winchStep(dt){ if((loadT-=dt)<=0){ loadT=.3; loadsStream(); for(const b
   if(!OPT.winch||demo||auto){ winchOff(); aim=null; if(!demo&&!auto&&!OPT.winch&&(tipT-=dt)<=0){ tipT=1; const b=[...loads.values()].find(b=>b.on&&!b.done&&!b.tip&&near2(b,car.p,13)); if(b&&car.v.length()<7){ b.tip=true;tipT=20;padSay('Поможет лебёдка: меню, «Гараж»') } } winchHud(); return }
   if(keys.q||touch.reel||pad.reel) wHeld+=dt; else { if(wTap&&wHeld<WTAP) winchOff(); wTap=false;wHeld=0 }
   WIN.reel=hooked()&&WIN.fly>=1&&wHeld>=WTAP?1:0;
-  if(hooked()){ if(WIN.fly<1){ WIN.fly=Math.min(1,WIN.fly+dt/.4); if(WIN.fly>=1){ anchor(wA); if(WIN.b) wB.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else wB.copy(WIN.fix); WIN.L=wA.distanceTo(wB)+.25; play('metal1',.55,1.15,0,.1) } }
+  if(hooked()){ if(WIN.fly<1){ WIN.fly=Math.min(1,WIN.fly+dt/(.3+WIN.d*.016)); if(WIN.fly>=1){ anchor(wA); if(WIN.b) wB.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else wB.copy(WIN.fix); WIN.L=wA.distanceTo(wB)+.25; play('metal1',.55,1.15,0,.1) } }
     else if(WIN.L>WLEN||WIN.d>WLEN+1){ winchOff(); padSay('Трос кончился') } if(WIN.fix&&WIN.reel) parked=false; aim=null }
   else if((aimT-=dt)<=0){ aimT=.12; aim=findAim() }
   // with a load on the rope and no foot on the pedals the car stands on its brakes, otherwise the winch would only pull the car
