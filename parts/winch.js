@@ -2,7 +2,7 @@
    Loads are rigid bodies: stuck buggies, logs and pipes from findsAt() in world.js, and boulders, which leave the scenery when the hook takes them.
    A load rests on a few balls (pts) that touch the ground; it sleeps, and costs nothing, until the rope or a car moves it.
    WIN: the rope. b: the load, fix: a point of something that never moves (a tree, a cliff, a big stone), L: rope that is out, T: its pull in newtons. */
-const WLEN=26, WREACH=21, WPULL=15000, WK=70000, WIN={b:null,fix:null,at:V(),name:'',L:0,T:0,d:0,fly:0,bow:0,back:0,reel:0,hold:false,spin:0,end:V(),a:V()}, loads=new Map(), loadG=new THREE.Group(); scene.add(loadG);
+const WLEN=26, WREACH=21, WPULL=15000, WK=70000, WIN={b:null,fix:null,at:V(),name:'',L:0,T:0,d:0,fly:0,bow:0,sag:0,mid:0,fx:0,wet:0,back:0,reel:0,side:0,hold:false,spin:0,end:V(),a:V()}, loads=new Map(), loadG=new THREE.Group(); scene.add(loadG);
 const hooked=()=>!!(WIN.b||WIN.fix), wA=V(),wB=V(),wC=V(),wD=V(),wE=V(),wF=V(),wTq=V(),wN=V(),wQ=new THREE.Quaternion(),wM=new THREE.Matrix4();
 /* material of a load: vertex colours, light of the place it is in; lit: how much sun gets there */
 function loadMat(o){ const lit={value:1},m=new THREE.MeshStandardMaterial({vertexColors:true,flatShading:true,side:THREE.DoubleSide,roughness:.8,metalness:.12,...o}); m.lit=lit; m.customProgramCacheKey=()=>'load';
@@ -70,21 +70,21 @@ function rope_(h,b){ anchor(wA); rel.copy(wA).sub(car.p); if(b){ wC.copy(WIN.at)
 /* --- what can be hooked --- */
 let aimT=0, aim=null, standT=0; // trees, cliffs and boulders are offered only to a car that has stopped
 const TAKE=2300, rockM=o=>1650*4.19*o.r*o.h*o.r*(.75+o.b[2]*.4);
-const say=(b)=>b.k=='rock'||b.k=='log'||b.k=='pipe'||b.k=='wreck'?LOADN[b.k]+', '+dec(b.M/1000)+' т':b.k;
+const say=b=>LOADN[b.k]||b.k;
 function findAim(){ const sp=car.v.length(); if(sp>6) return null; anchor(wA); if(camMode==0||camMode==4) cam.getWorldDirection(wB); else wB.copy(fw); wB.y=0; wB.normalize(); let best=null,bs=1e9;
   const test=(x,y,z,add,lim,o)=>{ const dx=x-wA.x,dz=z-wA.z,l=Math.hypot(dx,dz); if(l<.6||l>WREACH||Math.abs(y-wA.y)>7) return; if((dx*fw.x+dz*fw.z)/l<-.15) return; const a=Math.acos(clamp((dx*wB.x+dz*wB.z)/l,-1,1)); if(a>lim) return; const s=l+a*8+add; if(s<bs){bs=s;best={...o,x,y,z}} };
   for(const b of loads.values()) if(b.on) b.hooks.forEach((q,i)=>{ wC.copy(q).applyQuaternion(b.q).add(b.p); test(wC.x,wC.y,wC.z,0,1.25,{b,i}) });
   standT=sp<1?standT+.12:0; if(standT>1.2) for(let c=Math.floor(car.p.z/CH),i=c-1;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]){ if(o.kind<2||!near2(car,o,WREACH+3)) continue; const dx=wA.x-o.x,dz=wA.z-o.z,l=Math.hypot(dx,dz)||1,st=o.kind==2; if(st&&o.r<.4||!st&&o.r<.14) continue;
       if(st&&rockM(o)<=TAKE) test(o.x,o.y+o.h*.4,o.z,7,.8,{o,ci:i}); else test(o.x+dx/l*o.r*.9,st?o.y+o.h*.5:groundAt(o.x,o.z)+.9,o.z+dz/l*o.r*.9,14,.7,{fix:st?'Скала':o.kind==3?'Дерево':'Скала'}) }
   return best; }
-const aimName=a=>a.b?say(a.b):a.o?LOADN.rock+', '+dec(rockM(a.o)/1000)+' т':a.fix;
+const aimName=a=>a.b?say(a.b):a.o?LOADN.rock:a.fix;
 // a boulder of the scenery becomes a load: it keeps its place in the mesh of the chunk, only its matrix moves
 function freeRock(o,ci){ const M=rockM(o),e=new THREE.Euler(o.b[0]*.6,o.a,o.b[1]*.6),S=V(o.r,o.h,o.r*(.75+o.b[2]*.4)),b=newLoad({k:'rock',rock:o,ci,c:chunks.get(ci),S,M,I:V(S.y**2+S.z**2,S.x**2+S.z**2,S.x**2+S.y**2).multiplyScalar(M*.22),mu:.6,buoy:.3,R:o.r,col:[[0,0,0,(o.r+o.h)*.46]],hooks:[V()],on:true,key:'r'+ci+':'+o.ii,done:true,grp:-1});
   for(const[x,y,z]of[[1,0,0],[-1,0,0],[0,1,0],[0,-1,0],[0,0,1],[0,0,-1],[1,1,1],[1,1,-1],[1,-1,1],[1,-1,-1],[-1,1,1],[-1,1,-1],[-1,-1,1],[-1,-1,-1]]){ const l=.93/Math.hypot(x,y,z); b.pts.push(pt(x*l*S.x,y*l*S.y,z*l*S.z,.05)) }
   b.q.setFromEuler(e); b.p.set(o.x,o.y+o.h*.25,o.z); b.home.copy(b.p); for(const p of b.pts){ wC.copy(p.c).applyQuaternion(b.q).add(b.p); b.sink=Math.max(b.sink,groundAt(wC.x,wC.z)-wC.y+p.r-.01) } b.fade=o.r*1.6; o.kind=-1; o.im.frustumCulled=false; loads.set(b.key,b); return b; }
 function winchHook(a){ if(!a) return; WIN.b=WIN.fix=null; if(a.b){WIN.b=a.b;WIN.at.copy(a.b.hooks[a.i])} else if(a.o){WIN.b=freeRock(a.o,a.ci);WIN.at.set(0,0,0)} else WIN.fix=V(a.x,a.y,a.z);
-  WIN.name=aimName(a); WIN.fly=0;WIN.bow=1;WIN.back=0;WIN.T=0;WIN.reel=0; anchor(wA); WIN.d=WIN.L=wA.distanceTo(wC.set(a.x,a.y,a.z)); play('metal2',.35,1.5,0,.1); }
-function winchOff(quiet){ if(!hooked()) return; WIN.b=WIN.fix=null; WIN.T=WIN.reel=0; WIN.hold=false; WIN.back=quiet?0:1; if(!quiet) play('metal1',.3,1.6,0,.1); }
+  WIN.name=aimName(a); WIN.fly=0;WIN.bow=1;WIN.sag=0;ropeHit.fill(0);WIN.back=0;WIN.T=0;WIN.reel=0; anchor(wA); WIN.d=WIN.L=wA.distanceTo(wC.set(a.x,a.y,a.z)); play('metal2',.35,1.5,0,.1); }
+function winchOff(quiet){ if(!hooked()) return; WIN.b=WIN.fix=null; WIN.T=WIN.reel=WIN.side=0; WIN.hold=false; WIN.back=quiet?0:1; if(!quiet) play('metal1',.3,1.6,0,.1); }
 // one button for all: a press hooks, holding it reels, a short press lets a hooked load go
 const WTAP=.25; let wTap=false,wHeld=0;
 addEventListener('action',()=>{ wTap=false;wHeld=0; if(demo||!OPT.winch||auto) return; if(hooked()) wTap=true; else winchHook(aim); });
@@ -103,11 +103,23 @@ function winchFit(){ if(OPT.winch) winchOf(carId); if(winchG[carId]) winchG[carI
 /* --- rope: a thin tube, sagging while it is slack, never under the ground --- */
 const RN=26,RS_=5,ropeG=new THREE.BufferGeometry(),ropeP=new Float32Array((RN+1)*RS_*3),ropeL=Array.from({length:RN+1},()=>V()); { const c=new Float32Array(ropeP.length),I=[],k=new THREE.Color(); for(let i=0;i<=RN;i++)for(let j=0;j<RS_;j++){ k.set(j%2?OR:0xc94d12).toArray(c,(i*RS_+j)*3); if(i<RN){const a=i*RS_+j,b=i*RS_+(j+1)%RS_;I.push(a,b,a+RS_,b,b+RS_,a+RS_)} } ropeG.setAttribute('position',BA(ropeP,3).setUsage(THREE.DynamicDrawUsage));ropeG.setAttribute('color',BA(c,3));ropeG.setIndex(I);ropeG.setDrawRange(0,0) }
 const ropeM=new THREE.Mesh(ropeG,loadMat({roughness:.7})); ropeM.frustumCulled=false; ropeM.castShadow=true; scene.add(ropeM); loadG.add(hookM);
+/* Eight points of the rope watch the ground: one that lies down, jerks free or is dragged raises what is there, by the kind of the ground */
+const ropeHit=new Float32Array(RN+1); // >0: lies on the ground, <0: hangs; the size is the time since the last burst
+function ropeTouch(i,q,on,dt){ const h=ropeHit[i],was=h>0,t=Math.abs(h)+dt; if(on!==was&&(h==0||t>.3)){ ropeHit[i]=on?.001:-.001; if(on||h) ropeFx(q.x,q.z,on?1:.7); return } ropeHit[i]=was?t:-t;
+  const v=WIN.reel?1:Math.min(1,car.v.length()/4); if(was&&on&&v>.2&&Math.random()<dt*v*3) ropeFx(q.x,q.z,.35); }
+function ropeFx(x,z,e){ const r=Math.random,wl=waterLevel(z),g=groundAt(x,z),K=e*Math.min(2,GV.dust)*(mobile?.7:1),j=k=>(r()-.5)*k; WIN.fx++;
+  if(g<wl-.04){ groundInfo(x,z,wl); for(let i=0;i<3;i++) PC[i]=GC[i]; puffLit=litAt(x,wl+.3,z); WIN.wet++; for(let n=(mobile?5:9)*e;n>0;n--) puff(x+j(.5),wl+.03,z+j(.5),j(1.5),.9+r()*1.5*e,j(1.5),.16+r()*.24,.9,.4+r()*.35,r()<.35?7:6); stamp(x,z,.8,-.07*e,.12); return }
+  const s=at(z),gr=dustTone(x,z,g),soft=1-.35*Math.max(s.f,Math.min(1,gr)); puffLit=litAt(x,g+.3,z); let mud=g<wl+.12; for(const b of loads.values()) if(b.at=='mud'&&Math.hypot(b.home.x-x,b.home.z-z)<2.3) mud=true;
+  if(mud){ for(let n=6*K;n>0;n--) puff(x+j(.4),g+.05,z+j(.4),j(1.6),.8+r()*1.4*e,j(1.6),.10+r()*.16,1,.5+r()*.4,9); return }
+  for(let n=8*K*soft;n>0;n--) puff(x+j(.9),g+.06,z+j(.9),j(1.1),.15+r()*.4,j(1.1),.28+r()*.4,.6*soft+.1,.9+r()*.9,0); // a low cloud of dust
+  for(let n=4*K;n>0;n--) puff(x+j(.5),g+.05,z+j(.5),j(1.4),.7+r()*1.2*e,j(1.4),.14+r()*.18,.9,.4+r()*.3,r()<Math.max(s.f*.85,Math.min(.6,gr))?(r()<.4?8:4):3); } // grains on sand, clods and leaves on living ground
 function ropeDraw(dt){ const on=OPT.winch&&(hooked()||WIN.back>0); hookM.visible=!!OPT.winch&&!demo||on; WIN.back=Math.max(0,WIN.back-dt/.45); if(hookM.visible) anchor(WIN.a);
   if(!on){ ropeG.setDrawRange(0,0); if(hookM.visible){hookM.position.copy(WIN.a).addScaledVector(up,-.045).addScaledVector(fw,.012);hookM.quaternion.copy(car.q)} return }
-  const A=WIN.a,E=WIN.end; if(hooked()){ if(WIN.b) E.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else E.copy(WIN.fix) } const t=hooked()?WIN.fly:WIN.back; wB.copy(A).lerp(E,t); const air=hooked()&&WIN.fly<1; if(!air) WIN.bow=Math.max(0,WIN.bow-dt/.35); const arc=hooked()?clamp(.4+A.distanceTo(E)*.09,.6,2.2)*4*WIN.bow**2:0; wB.y+=arc*t*(1-t); // the hook is thrown along an arc, the rope trails behind it and then falls
-  const d=A.distanceTo(wB),sag=air?0:hooked()&&WIN.fly>=1?Math.min(1.6,Math.sqrt(Math.max(0,WIN.L-d)*d*.375)+.004*d*sstep(3000,0,WIN.T)):.12*d*.3; hookM.position.copy(wB);
-  for(let i=0;i<=RN;i++){ const u=i/RN,q=ropeL[i].copy(A).lerp(wB,u); q.y+=arc*u*t*(t*(1-u)); q.y-=4*sag*u*(1-u); if(i&&i<RN) q.y=Math.max(q.y,Math.min(groundAt(q.x,q.z)+.025,q.y+2.5)) }
+  const A=WIN.a,E=WIN.end; if(hooked()){ if(WIN.b) E.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else E.copy(WIN.fix) } const t=hooked()?WIN.fly:WIN.back; wB.copy(A).lerp(E,t); const air=hooked()&&WIN.fly<1; const high=clamp(.4+A.distanceTo(E)*.09,.6,2.2); if(!air) WIN.bow=Math.max(0,WIN.bow-dt/(.36+.36*Math.sqrt(high))); const up_=sstep(0,1,WIN.bow),arc=hooked()?high*4*up_:0; wB.y+=arc*t*(1-t); // the hook is thrown along an arc, the rope trails behind it and then falls: slowly at first, softly at the end
+  const d=A.distanceTo(wB),rest=air?0:hooked()?Math.min(1.6,Math.sqrt(Math.max(0,WIN.L-d)*d*.375)+.004*d*sstep(3000,0,WIN.T)):.036*d,sag=WIN.sag=damp(WIN.sag,rest*(1-up_),14,dt); hookM.position.copy(wB);
+  for(let i=0;i<=RN;i++){ const u=i/RN,q=ropeL[i].copy(A).lerp(wB,u); q.y+=arc*u*t*(t*(1-u)); q.y-=4*sag*u*(1-u); if(i&&i<RN){ const wl=waterLevel(q.z),y=Math.max(groundAt(q.x,q.z),wl)+.025; if(i%3==1&&hooked()&&!air) ropeTouch(i,q,q.y<y+.02,dt); q.y=Math.max(q.y,Math.min(y,q.y+2.5)) } }
+  for(let k=0;k<3;k++) for(let i=1;i<RN;i++){ const q=ropeL[i],y=(ropeL[i-1].y+ropeL[i+1].y)/2; if(y>q.y) q.y=(q.y+y)/2 } // no sharp bend where it leaves the ground
+  WIN.mid=ropeL[RN/2].y;
   wD.copy(wB).sub(A).normalize(); wC.crossVectors(wD,UP).normalize(); wE.crossVectors(wC,wD); const r=.0145; ropeM.position.copy(A); for(let i=0;i<=RN;i++){ const q=ropeL[i]; for(let j=0;j<RS_;j++){ const a=j/RS_*6.2832,c=Math.cos(a)*r,s=Math.sin(a)*r,o=(i*RS_+j)*3; ropeP[o]=q.x-A.x+wC.x*c+wE.x*s;ropeP[o+1]=q.y-A.y+wC.y*c+wE.y*s;ropeP[o+2]=q.z-A.z+wC.z*c+wE.z*s } }
   ropeG.attributes.position.needsUpdate=true; ropeG.setDrawRange(0,RN*RS_*6); hookM.quaternion.setFromUnitVectors(wN.set(0,1,0),wD.copy(ropeL[RN-1]).sub(wB).normalize()); hookM.material.lit.value=ropeM.material.lit.value=U.uCar.value; }
 /* --- every frame --- */
@@ -127,18 +139,23 @@ function winchStep(dt){ if((loadT-=dt)<=0){ loadT=.3; loadsStream(); for(const b
     else if(WIN.L>WLEN||WIN.d>WLEN+1){ winchOff(); padSay('Трос кончился') } if(WIN.fix&&WIN.reel) parked=false; aim=null }
   else if((aimT-=dt)<=0){ aimT=.12; aim=findAim() }
   // with a load on the rope and no foot on the pedals the car stands on its brakes, otherwise the winch would only pull the car
-  WIN.hold=!!WIN.b&&input.gas<.05&&input.brake<.05&&car.v.length()<1.6&&(WIN.reel||WIN.T>200); winchHud(); }
+  WIN.hold=!!WIN.b&&input.gas<.05&&input.brake<.05&&car.v.length()<1.6&&(WIN.reel||WIN.T>200);
+  // pulled from the side the car would roll past the point on its free wheels: the brakes hold it and the front tyres give way, so the nose swings to the rope first; in line with the rope, or too heavy for the winch, it rolls
+  let q=0; if(WIN.reel&&WIN.fly>=1&&input.gas<.05&&input.brake<.05&&car.v.length()<4){ anchor(wA); if(WIN.b) wB.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else wB.copy(WIN.fix); wB.sub(wA); const l=Math.hypot(wB.x,wB.z)||1,c=(wB.x*fw.x+wB.z*fw.z)/l/(Math.hypot(fw.x,fw.z)||1); q=l<1.2?0:sstep(.99,.95,c) } WIN.side=damp(WIN.side,q,9,dt); winchHud(); }
 function loadsDraw(dt){ for(const b of loads.values()){ if(!b.on) continue; if(b.k=='rock'){ const o=b.rock; if(!b.awake&&b.drawn) continue; b.drawn=!b.awake; const g=b.c.grp,u=g.userData; o.im.setMatrixAt(o.ii,wM.compose(wA.copy(b.p).sub(g.position),b.q,b.S)); o.im.instanceMatrix.needsUpdate=true; o.x=b.p.x;o.z=b.p.z;o.y=b.p.y-o.h*.25; if(o.cs>=0){u.cast[o.cs]=o.x;u.cast[o.cs+1]=o.z} if(o.sk>=0){u.sink[o.sk]=o.x;u.sink[o.sk+1]=o.z;u.sink[o.sk+5]=b.p.y-groundAt(o.x,o.z)} continue }
     b.mesh.position.copy(b.p); b.mesh.quaternion.copy(b.q); if((b.lit-=dt)<=0){ b.lit=.25; b.mesh.material.lit.value=litAt(b.p.x,b.p.y+.5,b.p.z) } if(b.lamp){ b.lamp.visible=!b.done; b.lamp.material.opacity=.9*sstep(.35,.95,Math.sin(clock*4.2+b.seg)) }
     if(b.awake&&b.con){ const v=Math.hypot(b.v.x,b.v.z); if(v>.35&&Math.random()<dt*v*14&&b.wet<.1){ const p=b.pts[Math.random()*b.pts.length|0]; wA.copy(p.c).applyQuaternion(b.q).add(b.p); const y=groundAt(wA.x,wA.z); if(wA.y-y<p.r+.25){ dustTone(wA.x,wA.z,y); puffLit=litAt(wA.x,y+.3,wA.z); puff(wA.x,y+.1,wA.z,b.v.x*.3+(Math.random()-.5)*.5,.35+Math.random()*.4,b.v.z*.3+(Math.random()-.5)*.5,.35+Math.random()*.4,.35,.9+Math.random()*.7,0) } } } }
-  const d=winchG[carId]?.drum; if(d) d.rotation.x=WIN.spin; ropeDraw(dt); }
+  const d=winchG[carId]?.drum; if(d) d.rotation.x=WIN.spin; ropeDraw(dt); winchMark(); }
 // soft shade under the loads, out of reach of the shadow map: see shBegin
 function loadShade(L,x,z){ const C_=[]; for(const b of loads.values()){ if(!b.on||b.k=='rock') continue; for(const p of b.half?b.pts:[{c:wN.set(0,0,1.1)},{c:wTq.set(0,0,-1.1)}]){ wC.copy(p.c).applyQuaternion(b.q).add(b.p); const r=b.half?.62:1.25; C_.push(wC.x,wC.z,b.half?.4:.7,r,.75); const g=groundAt(wC.x,wC.z); shSink([wC.x,wC.z,r*.55,r*.55,b.half?.4:.6,b.p.y-g,0,0],0,x,z) } if(b.at=='mud') shSink([b.home.x,b.home.z,2.1,2.4,1e6,0,0,0],0,x,z) } L.push(C_); }
 /* --- buttons --- */
-let hudK=''; const mkP=V();
-function winchHud(){ const h=hooked(),a=h?null:aim,on=!!(h||a)&&!demo,e=$('winch'),m=$('wMark'); if(e.hidden!==!on){ e.hidden=!on; if(!on) touch.reel=0 } m.hidden=!on||h; if(!on){hudK='';return}
-  const t=h?WIN.name+' · '+Math.round(WIN.d)+' м':aimName(a),w=$('wHook'); if(t+h!==hudK){ hudK=t+h; $('wName').textContent=t; w.classList.toggle('hooked',h); w.setAttribute('aria-label',h?'Нажать: отцепить, держать: тянуть':'Зацепить') }
-  $('wPull').style.transform=`scaleX(${h?clamp(WIN.T/WPULL,0,1):0})`; w.classList.toggle('on',!!WIN.reel);
-  if(!h){ mkP.set(a.x,a.y,a.z).project(cam); m.hidden=mkP.z>1||Math.abs(mkP.x)>1.05||Math.abs(mkP.y)>1.05; m.style.transform=`translate(${(mkP.x*.5+.5)*innerWidth}px,${(.5-mkP.y*.5)*innerHeight}px)` } }
+let hudK='',nameW=0; const mkP=V();
+function winchHud(){ const h=hooked(),a=h?null:aim,on=!!(h||a)&&!demo,e=$('winch'),m=$('wMark'); if(e.hidden!==!on){ e.hidden=!on; if(!on) touch.reel=0 } if(!on){hudK='';return}
+  const t=h?WIN.name+' · '+Math.round(WIN.d)+' м':aimName(a),w=$('wHook'); if(t+h!==hudK){ hudK=t+h; $('wName').textContent=t; nameW=$('wName').offsetWidth/2+8; w.classList.toggle('hooked',h); w.setAttribute('aria-label',h?'Нажать: отцепить, держать: тянуть':'Зацепить') }
+  $('wPull').style.transform=`scaleX(${h?clamp(WIN.T/WPULL,0,1):0})`; w.classList.toggle('on',!!WIN.reel); }
+// the mark and the name stand at the hook point, the name above it; a point off the side of the screen keeps its name at the edge
+function winchMark(){ const h=hooked(),m=$('wMark'),n=$('wName'); if($('winch').hidden||!h&&!aim) return; if(!h) mkP.copy(aim); else if(WIN.b) mkP.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else mkP.copy(WIN.fix);
+  cam.updateMatrixWorld(); mkP.project(cam); const back=mkP.z>1,x=(mkP.x*.5+.5)*innerWidth,y=(.5-mkP.y*.5)*innerHeight; m.hidden=h||back||Math.abs(mkP.x)>1.05||Math.abs(mkP.y)>1.05; m.style.transform=`translate(${x}px,${y}px)`;
+  n.style.visibility=back?'hidden':''; n.style.transform=`translate(${clamp(x,nameW,innerWidth-nameW).toFixed(1)}px,${clamp(y-(h?16:28),40,innerHeight-12).toFixed(1)}px) translate(-50%,-100%)`; }
 { const b=$('wHook'),off=()=>{touch.reel=0}; b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch.reel=1;action()}); for(const t of['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,off); addEventListener('blur',off);
   b.addEventListener('click',e=>{if(!e.detail)action()}); b.addEventListener('contextmenu',e=>e.preventDefault()); } // a click without a pointer comes from the keyboard or a screen reader
