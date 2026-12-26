@@ -68,13 +68,14 @@ function rope_(h,b){ anchor(wA); rel.copy(wA).sub(car.p); if(b){ wC.copy(WIN.at)
   let T=WK*(d-WIN.L)+(d>WIN.L?2400*dv:0); if(T>WPULL){T=WPULL;WIN.L=Math.max(WIN.L,d-WPULL/WK)} T=Math.max(0,T); // too much for the drum: its clutch slips and pays the rope out
   WIN.T=T; WIN.d=d; if(T<=0) return; Fc.copy(wD).multiplyScalar(T); addF(Fc,rel); if(b){ if(T>150) stir(b); wF.sub(Fc); wTq.sub(wE.crossVectors(wC,Fc)); } }
 /* --- what can be hooked --- */
-let aimT=0, aim=null, standT=0; // trees, cliffs and boulders are offered only to a car that has stopped
+let aimT=0, aim=null, standT=0; // the hook is offered only to a car that stands; trees, cliffs and boulders after a moment more
 const TAKE=2300, rockM=o=>1650*4.19*o.r*o.h*o.r*(.75+o.b[2]*.4);
 const say=b=>LOADN[b.k]||b.k;
-function findAim(){ const sp=car.v.length(); if(sp>6) return null; anchor(wA); if(camMode==0||camMode==4) cam.getWorldDirection(wB); else wB.copy(fw); wB.y=0; wB.normalize(); let best=null,bs=1e9;
+const moving=()=>car.v.length()>(aim?1.4:1);
+function findAim(){ anchor(wA); if(camMode==0||camMode==4) cam.getWorldDirection(wB); else wB.copy(fw); wB.y=0; wB.normalize(); let best=null,bs=1e9;
   const test=(x,y,z,add,lim,o)=>{ const dx=x-wA.x,dz=z-wA.z,l=Math.hypot(dx,dz); if(l<.6||l>WREACH||Math.abs(y-wA.y)>7) return; if((dx*fw.x+dz*fw.z)/l<-.15) return; const a=Math.acos(clamp((dx*wB.x+dz*wB.z)/l,-1,1)); if(a>lim) return; const s=l+a*8+add; if(s<bs){bs=s;best={...o,x,y,z}} };
   for(const b of loads.values()) if(b.on) b.hooks.forEach((q,i)=>{ wC.copy(q).applyQuaternion(b.q).add(b.p); test(wC.x,wC.y,wC.z,0,1.25,{b,i}) });
-  standT=sp<1?standT+.12:0; if(standT>1.2) for(let c=Math.floor(car.p.z/CH),i=c-1;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]){ if(o.kind<2||!near2(car,o,WREACH+3)) continue; const dx=wA.x-o.x,dz=wA.z-o.z,l=Math.hypot(dx,dz)||1,st=o.kind==2; if(st&&o.r<.4||!st&&o.r<.14) continue;
+  standT+=.12; if(standT>1.2) for(let c=Math.floor(car.p.z/CH),i=c-1;i<=c+1;i++) for(const o of chunks.get(i)?.rocks||[]){ if(o.kind<2||!near2(car,o,WREACH+3)) continue; const dx=wA.x-o.x,dz=wA.z-o.z,l=Math.hypot(dx,dz)||1,st=o.kind==2; if(st&&o.r<.4||!st&&o.r<.14) continue;
       if(st&&rockM(o)<=TAKE) test(o.x,o.y+o.h*.4,o.z,7,.8,{o,ci:i}); else test(o.x+dx/l*o.r*.9,st?o.y+o.h*.5:groundAt(o.x,o.z)+.9,o.z+dz/l*o.r*.9,14,.7,{fix:st?'Скала':o.kind==3?'Дерево':'Скала'}) }
   return best; }
 const aimName=a=>a.b?say(a.b):a.o?LOADN.rock:a.fix;
@@ -137,7 +138,7 @@ function winchStep(dt){ if((loadT-=dt)<=0){ loadT=.3; loadsStream(); for(const b
   WIN.reel=hooked()&&WIN.fly>=1&&wHeld>=WTAP?1:0;
   if(hooked()){ if(WIN.fly<1){ WIN.fly=Math.min(1,WIN.fly+dt/(.3+WIN.d*.016)); if(WIN.fly>=1){ anchor(wA); if(WIN.b) wB.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else wB.copy(WIN.fix); WIN.L=wA.distanceTo(wB)+.25; play('metal1',.55,1.15,0,.1) } }
     else if(WIN.L>WLEN||WIN.d>WLEN+1){ winchOff(); padSay('Трос кончился') } if(WIN.fix&&WIN.reel) parked=false; aim=null }
-  else if((aimT-=dt)<=0){ aimT=.12; aim=findAim() }
+  else if(moving()){ aim=null;standT=aimT=0 } else if((aimT-=dt)<=0){ aimT=.12; aim=findAim() }
   // with a load on the rope and no foot on the pedals the car stands on its brakes, otherwise the winch would only pull the car
   WIN.hold=!!WIN.b&&input.gas<.05&&input.brake<.05&&car.v.length()<1.6&&(WIN.reel||WIN.T>200);
   // pulled from the side the car would roll past the point on its free wheels: the brakes hold it and the front tyres give way, so the nose swings to the rope first; in line with the rope, or too heavy for the winch, it rolls
@@ -154,7 +155,7 @@ function winchHud(){ const h=hooked(),a=h?null:aim,on=!!(h||a)&&!demo,e=$('winch
   const t=h?WIN.name+' · '+Math.round(WIN.d)+' м':aimName(a),w=$('wHook'); if(t+h!==hudK){ hudK=t+h; $('wName').textContent=t; nameW=$('wName').offsetWidth/2+8; w.classList.toggle('hooked',h); w.setAttribute('aria-label',h?'Нажать: отцепить, держать: тянуть':'Зацепить') }
   $('wPull').style.transform=`scaleX(${h?clamp(WIN.T/WPULL,0,1):0})`; w.classList.toggle('on',!!WIN.reel); }
 // the mark and the name stand at the hook point, the name above it; a point off the side of the screen keeps its name at the edge
-function winchMark(){ const h=hooked(),m=$('wMark'),n=$('wName'); if($('winch').hidden||!h&&!aim) return; if(!h) mkP.copy(aim); else if(WIN.b) mkP.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else mkP.copy(WIN.fix);
+function winchMark(){ const h=hooked(),m=$('wMark'),n=$('wName'); if($('winch').hidden||!h&&!aim){ m.hidden=true; return } if(!h) mkP.copy(aim); else if(WIN.b) mkP.copy(WIN.at).applyQuaternion(WIN.b.q).add(WIN.b.p); else mkP.copy(WIN.fix);
   cam.updateMatrixWorld(); mkP.project(cam); const back=mkP.z>1,x=(mkP.x*.5+.5)*innerWidth,y=(.5-mkP.y*.5)*innerHeight; m.hidden=h||back||Math.abs(mkP.x)>1.05||Math.abs(mkP.y)>1.05; m.style.transform=`translate(${x}px,${y}px)`;
   n.style.visibility=back?'hidden':''; n.style.transform=`translate(${clamp(x,nameW,innerWidth-nameW).toFixed(1)}px,${clamp(y-(h?16:28),40,innerHeight-12).toFixed(1)}px) translate(-50%,-100%)`; }
 { const b=$('wHook'),off=()=>{touch.reel=0}; b.addEventListener('pointerdown',e=>{if(e.button)return;e.preventDefault();try{b.setPointerCapture(e.pointerId)}catch{}touch.reel=1;action()}); for(const t of['pointerup','pointercancel','lostpointercapture']) b.addEventListener(t,off); addEventListener('blur',off);

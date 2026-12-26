@@ -43,9 +43,9 @@ svg.i .f{fill:currentColor;stroke:none}
 #pedals #hand{position:absolute;right:94px;bottom:92px;width:74px;height:62px}#pedals #hand svg{width:34px;height:34px}
 /* a computer is driven from the keyboard: no wheel and pedals on the screen until it is touched */
 @media not all and (pointer:coarse){#ui:not(.touch)>:is(#stick,#pedals){display:none}}
-#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch{transition:opacity .2s}#zone{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .2s}
+#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch,#wMark{transition:opacity .2s}#zone{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .2s}
 #ui.cab #gauge{display:none}#ui.cab #stats{top:12px}
-#ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
+#ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch,#wMark){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
 #nitro i{position:absolute;left:0;bottom:0;height:100%;width:100%;background:linear-gradient(90deg,#d8380c,var(--sun));opacity:.55;transform-origin:left}
 #pedals button.on{background:var(--hot);border-color:var(--sand)}
 /* trick announcement */
