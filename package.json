@@ -5,6 +5,7 @@
   "scripts": {
     "build": "bash parts/check.sh",
     "test": "node tests/run.js",
+    "test:changed": "node tests/run.js --changed",
     "shots": "node tests/tools/shots.js",
     "thumbs": "node tests/tools/thumbs.js"
   },
