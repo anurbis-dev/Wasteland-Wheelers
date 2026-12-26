@@ -43,9 +43,9 @@ svg.i .f{fill:currentColor;stroke:none}
 #pedals #hand{position:absolute;right:94px;bottom:92px;width:74px;height:62px}#pedals #hand svg{width:34px;height:34px}
 /* a computer is driven from the keyboard: no wheel and pedals on the screen until it is touched */
 @media not all and (pointer:coarse){#ui:not(.touch)>:is(#stick,#pedals){display:none}}
-#gauge,#stats,#top,#stick,#pedals,#zone,#trick{transition:opacity .2s}#zone{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .2s}
+#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch{transition:opacity .2s}#zone{transition:transform .8s cubic-bezier(.2,.9,.3,1),opacity .2s}
 #ui.cab #gauge{display:none}#ui.cab #stats{top:12px}
-#ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
+#ui.idle>:is(#gauge,#stats,#top,#stick,#pedals,#zone,#trick,#winch){opacity:0;transition-duration:1.2s}#ui.idle #top button{pointer-events:none}
 #nitro i{position:absolute;left:0;bottom:0;height:100%;width:100%;background:linear-gradient(90deg,#d8380c,var(--sun));opacity:.55;transform-origin:left}
 #pedals button.on{background:var(--hot);border-color:var(--sand)}
 /* trick announcement */
@@ -139,13 +139,15 @@ input[type=range]:focus-visible{outline:3px solid #fff}
 #padBox{grid-column:1/-1}#padName{margin:4px 0 6px}#padKeys{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(300px,100%),1fr));gap:0 34px;margin:0}#padKeys div{display:flex;justify-content:space-between;gap:12px;padding:4px 0}#padKeys dt{opacity:.85}#padKeys dd{margin:0;font-weight:800;text-align:right}
 #ui.pad :is(#sheet,#volBox) :focus{outline:3px solid #fff;outline-offset:2px}
 /* winch */
-#winch{position:absolute;inset:0;pointer-events:none}#winch[hidden],#wMark[hidden]{display:none}#wName{position:absolute;left:50%;bottom:30px;transform:translateX(-50%);font:italic 800 16px/1.2 "Exo 2",sans-serif;white-space:nowrap;text-shadow:0 1px 6px rgba(40,8,2,.9)}#wBtn{position:absolute;right:20px;bottom:26px;pointer-events:auto}
+#winch{position:absolute;inset:0;pointer-events:none}#winch[hidden],#wMark[hidden]{display:none}#wName{position:absolute;left:0;top:0;font:italic 800 16px/1.2 "Exo 2",sans-serif;white-space:nowrap;text-shadow:0 1px 6px rgba(40,8,2,.9)}#wBtn{position:absolute;right:20px;bottom:26px;pointer-events:auto}
 #ui #wBtn button{position:relative;overflow:hidden;display:grid;place-items:center;width:82px;height:62px;padding:0;border-radius:18px;touch-action:none;-webkit-touch-callout:none;background:rgba(42,13,6,.62);border:2px solid rgba(255,230,207,.35)}#ui #wBtn button.on{background:var(--hot);border-color:var(--sand)}#wBtn svg{position:relative;width:40px;height:40px}#wBtn .held,#wBtn .hooked .free{display:none}#wBtn .hooked .held{display:block}#wPull{position:absolute;inset:0;background:linear-gradient(90deg,#d8380c,var(--sun));opacity:.6;transform:scaleX(0);transform-origin:left}
 #wMark{position:absolute;left:0;top:0;width:0;height:0}#wMark::before{content:"";position:absolute;width:30px;height:30px;margin:-15px;border:3px solid var(--sun);transform:rotate(45deg);box-shadow:0 0 0 2px rgba(42,13,6,.6),inset 0 0 0 2px rgba(42,13,6,.6)}
 /* the button stands over the nitro when the pedals are shown */
 #ui.touch #wBtn{bottom:226px}@media(pointer:coarse){#wBtn{bottom:226px}}
-@media(max-width:700px) and (min-height:481px){#ui.touch #wName{bottom:246px}}@media(max-width:350px) and (min-height:481px){#ui.touch #wName{bottom:300px}}
-@media(max-height:480px){#wName{left:44%;bottom:20px}}@media(orientation:landscape) and (max-height:480px){#ui.touch #wBtn{right:202px;bottom:118px}#ui.touch #wBtn button{width:74px}}
+@media(orientation:landscape) and (max-height:480px){#ui.touch #wBtn{right:202px;bottom:118px}#ui.touch #wBtn button{width:74px}}
+/* upright phones: smaller controls, close together */
+@media(orientation:portrait) and (max-width:600px){#stick{left:16px;width:140px;height:60px}#stick::before{left:11px}#stick::after{right:11px}#knob{width:50px;height:50px;margin:-25px}#pedals{right:14px;gap:8px}#pedals svg,#wBtn svg{width:32px;height:32px}#gas{width:66px;height:92px}#brake{width:60px;height:66px}#pedals #nitro{bottom:100px;width:66px;height:52px}#pedals #hand{right:74px;bottom:74px;width:60px;height:52px}#pedals #hand svg{width:28px;height:28px}#pedals button,#ui #wBtn button{border-radius:15px}#ui #wBtn{right:14px}#ui #wBtn button{width:66px;height:52px}#ui.touch #wBtn{bottom:186px}}
+@media(orientation:portrait) and (max-width:600px) and (pointer:coarse){#ui #wBtn{bottom:186px}}
 /* sound mixer */
 #sList{display:grid;grid-template-columns:1fr 1fr;gap:0 34px;align-items:start}#sList h2{margin:14px 0 2px}@media(max-width:560px){#sList{grid-template-columns:minmax(0,1fr)}#tabs{gap:0}#ui #tabs button{padding:0 6px;font-size:12px}}
 .mr{display:grid;grid-template-columns:44px minmax(0,1fr) 38px 44px;align-items:center;gap:0 8px;padding:4px 0}.mr label{font-weight:inherit}.mr output{text-align:right;font-weight:800;font-variant-numeric:tabular-nums}.mr>input[type=range]{grid-column:2/5}.mr .sp{grid-row:1/3}

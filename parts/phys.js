@@ -31,7 +31,7 @@ function step(h){ physT+=h;
   // Off the gas the drivetrain holds the car back: it takes up the pull of the slope and a little more, so a car never gains speed downhill by itself
   // and stops in the end. Only where the ground is too steep to hold a car it keeps slipping down at walking pace.
   let coast=0; if(!wantRev&&!(WIN.fix&&WIN.reel)&&input.gas<.05){ const dn=clamp(Math.abs(vf)<.3?Math.abs(fw.y):-fw.y*Math.sign(vf),0,.9),vc=dn>.42?.7+2*(dn-.42):0; coast=Math.max(900*sstep(2.5,1,sp),406*(.6+G*dn))*(vc?lerp(.5,1,Math.min(1,sp/vc)):1); }
-  const pedal=Math.max(wantRev?0:input.brake*3000,WIN.hold?5200:0),brake=Math.max(pedal,coast)*kM*4/NW; car.brk=Math.max(pedal,sp<1.5?coast:0)*kM*4/NW; // the tail lights follow the pedal
+  const pedal=Math.max(wantRev?0:input.brake*3000,WIN.hold?5200:WIN.side*5200*(1-.9*sstep(9500,14000,WIN.T))),brake=Math.max(pedal,coast)*kM*4/NW; car.brk=Math.max(pedal,sp<1.5?coast:0)*kM*4/NW; // the tail lights follow the pedal
   const maxA=lerp(.60,.15,clamp((sp-4)/30,0,1)); car.steer=damp(car.steer,input.steer*maxA,8,h);
   let ground=0,scrape=false;
   for(let i=0;i<NW;i++){ const w=car.wheels[i],front=w.front,o=car.wheels[i^1],WR0=w.r,SREST=w.s0,SMAX=SREST+BUMP,SMIN=SREST-DROOP;
@@ -50,7 +50,7 @@ function step(h){ physT+=h;
     if(pen>0&&up.y>-.2){ ground++;
       Fn=clamp(KT*Math.max(1,w.q)*pen-CT*pv.dot(w.n),0,42000*Math.max(1,w.q));
       tf.copy(wf).addScaledVector(w.n,-wf.dot(w.n)).normalize(); ts.crossVectors(w.n,tf);
-      const vl=pv.dot(tf),vs=pv.dot(ts),ref=Math.max(Math.abs(vl),3.2),mu=(front?1.08:input.hand?.85:1.22)*spec.mu;
+      const vl=pv.dot(tf),vs=pv.dot(ts),ref=Math.max(Math.abs(vl),3.2),mu=(front?1.08*(1-.5*WIN.side):input.hand?.85:1.22)*spec.mu;
       const sx=(w.om*WR0-vl)/ref/.15, sy=-vs/ref/.17, r=Math.max(1e-4,Math.hypot(sx,sy)), cv=(r<1?r*(2-r):Math.max(.80,1-.09*(r-1)))/r;
       const Gx=mu*Fn*cv/(ref*.15), I=7;
       let om=(w.om+h/I*(drive/NW*WR0+WR0*Gx*vl))/(1+h/I*WR0*WR0*Gx);
