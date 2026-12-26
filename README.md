@@ -81,7 +81,8 @@ node brand/render.js      # общая обводка в logo.svg и PNG (нуж
 
 ```sh
 npm install && npx playwright install chromium   # один раз
-npm test                 # все проверки
+npm test                 # все проверки, около 6 минут
+npm run test:changed     # только те, что связаны с изменениями относительно origin/main (таблица MAP в tests/run.js)
 npm test -- drive        # только те, в имени которых есть «drive»
 npm run shots -- 2       # снимки машины 2 в tests/out/
 node tests/tools/sunk.js 2   # фары машины 2 под водой
@@ -89,7 +90,7 @@ node tests/tools/beams.js 2  # лучи фар машины 2 ночью
 npm run thumbs           # заново снять машины для гаража, потом npm run build
 ```
 
-Проверки открывают `index.html` в Chromium без окна и сами шагают игру через `window.buggy`.
+Проверки открывают `index.html` в Chromium без окна и сами шагают игру через `window.buggy`. После каждого вливания в `main` весь набор идёт на GitHub (`.github/workflows/tests.yml`).
 
 | Проверка | Что ловит |
 |---|---|
