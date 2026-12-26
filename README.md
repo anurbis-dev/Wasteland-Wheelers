@@ -90,7 +90,7 @@ node tests/tools/beams.js 2  # лучи фар машины 2 ночью
 npm run thumbs           # заново снять машины для гаража, потом npm run build
 ```
 
-Проверки открывают `index.html` в Chromium без окна и сами шагают игру через `window.buggy`. После каждого вливания в `main` весь набор идёт на GitHub (`.github/workflows/tests.yml`).
+Проверки открывают `index.html` в Chromium без окна и сами шагают игру через `window.buggy`.
 
 | Проверка | Что ловит |
 |---|---|
