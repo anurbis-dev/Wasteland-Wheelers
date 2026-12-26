@@ -23,7 +23,7 @@ async function loadShot(n){ const q=sourceOf(n),r=await recording(n); if(r&&q==s
 function mixGains(){ if(au) for(const n in au.H) au.H[n].m.gain.setTargetAtTime(vol(n),au.A.currentTime,.04); }
 function mixLoad(k){ if(au) for(const n of ALLS) if(VAR(n)==k){ if(au.H[n]) spin(n); else loadShot(n) } }
 /* the list in the settings: [sound, name, loudness of the preview] */
-const SL=[['Мотор',['engine-low','Низкие обороты',.6],['engine-high','Высокие обороты',.55],['start','Стартер',.8],['stop','Глохнет',.8],['reverse','Задний ход',.5],['nitro','Нитро',.8]],
+const SL=[['Мотор',['engine-low','Низкие обороты',.6],['engine-high','Высокие обороты',.55],['start','Стартер',.8],['stop','Глохнет',.8],['reverse','Задний ход, лебёдка',.5],['nitro','Нитро',.8]],
  ['Качение колёс',['roll-sand','Песок',1.1],['roll-dirt','Земля',1.2],['roll-grass','Трава',1.1],['roll-gravel','Гравий',1.1]],
  ['Занос и сползание',['sand','Рыхлый грунт',.6],['gravel','Камни',.6],['skid','Визг шин',.3],['scrub','Поворот колёс на месте',.9]],
  ['Вода',['splash','Всплеск',1.2],['plunge','Тяжёлый плюх',1.2],['wade','Колёса в воде',1.6]],

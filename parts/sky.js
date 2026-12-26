@@ -308,7 +308,7 @@ function seeStep(){ seeOk=false; U.uPo.value=0; let z0=1e9,z1=-1e9; seeV.setFrom
   for(const c of chunks.values()) for(const m of c.grp.children) if(m.material===waterMat){ m.updateWorldMatrix(true,false); /* a new strip has not been drawn yet */ seeS.copy(m.geometry.boundingSphere).applyMatrix4(m.matrixWorld); if(seeS.distanceToPoint(cam.position)<SEEF&&seeV.intersectsSphere(seeS)){z0=Math.min(z0,seeS.center.z-seeS.radius);z1=Math.max(z1,seeS.center.z+seeS.radius)} }
   if(z1<z0) return; const pr=R.getPixelRatio(); R.getDrawingBufferSize(seeB); const W=Math.floor(seeB.x*SEES),H=Math.floor(seeB.y*SEES); U.uSee.value.z=1/seeB.x;U.uSee.value.w=1/seeB.y; if(W<2||H<2) return;
   if(!seeT||seeT.image.width!==W||seeT.image.height!==H){ seeT?.dispose(); seeT=new THREE.FramebufferTexture(W,H); seeT.minFilter=seeT.magFilter=THREE.LinearFilter; U.uSeeT.value=seeT }
-  const off=[],hide=o=>{ if(o.visible){ o.visible=false; off.push(o) } }, bed=[sandMat,sandMid,sandFar,rockMat,rockNear,rockFar,wallMat,wallNear,wallFar], keep=new Set([carG,trackM,heapM,hemi,sunL,sunL.target]);
+  const off=[],hide=o=>{ if(o.visible){ o.visible=false; off.push(o) } }, bed=[sandMat,sandMid,sandFar,rockMat,rockNear,rockFar,wallMat,wallNear,wallFar], keep=new Set([carG,loadG,trackM,heapM,hemi,sunL,sunL.target]);
   for(const[k,c]of chunks){ keep.add(c.grp); if((k+1)*CH<z0||k*CH>z1) hide(c.grp); else for(const o of c.grp.children) if(!bed.includes(o.material)) hide(o) }
   for(const o of scene.children) if(!keep.has(o)) hide(o); carG.traverse(o=>{ if(o.material?.blending===THREE.AdditiveBlending) hide(o) });
   const sh=R.shadowMap.autoUpdate; R.shadowMap.autoUpdate=false; R.setViewport(0,0,W/pr,H/pr);R.setScissor(0,0,W/pr,H/pr);R.setScissorTest(true);

@@ -63,12 +63,28 @@ const fallsNear=z=>{const L=lakeNear(z);return L?L.hits||NOSTR:streamsNear(z).fl
 // tunnel: signed distance inside its bore along Z (negative = outside)
 const TH=9.6, TA=42, TB=SEG-42;
 function tunnelIn(z){ const i=Math.floor(z/SEG); let q=-1e9; for(let k=i-1;k<=i+1;k++) if(typeOf(k)==TUNNEL) q=Math.max(q,Math.min(z-k*SEG-TA,k*SEG+TB-z)); return q; }
+/* Things left on the road, by zone: buggies stuck in a gully, in mud or in a lake, and logs and pipes that fell off a truck (block: they lie across the
+   road and appear only for a car with a winch). See winch.js. A gully is part of the ground, so it is there for everybody. */
+const findC=new Map();
+function findsAt(i){ let L=findC.get(i); if(L) return L; L=[]; if(findC.size>400) findC.clear(); findC.set(i,L); if(i<0) return L;
+  const t=typeOf(i),z0=i*SEG,R=k=>h2(i,900+k),put=(o,d)=>{const s=sectI(Math.floor(o.z));L.push({x:s.c+d,...o})},v=R(3)*2|0,g=R(2)*3|0;
+  if(t==OASIS&&R(1)<.85) put({k:'wreck',at:'lake',z:z0+SEG/2-12-R(2)*18,v,a:R(4)*6.283},0);
+  if(t==FOREST&&R(1)<.8) put({k:'wreck',at:'mud',z:z0+149+R(2)*4,v,a:(R(4)-.5)*1.6+(R(9)<.5?0:Math.PI)},(R(0)<.5?1:-1)*5.6);
+  if((t==CANYON||t==ROCKY||t==PLAIN)&&(i==0||R(1)<.7)){ const z=z0+80+40*g,s=sectI(z),sd=s.l>s.r?1:-1; put({k:'wreck',at:'pit',z,v,a:(R(4)-.5)*.5+(R(9)<.5?0:Math.PI)},sd*clamp(Math.max(s.l,s.r)-2,8.6,13)); L.pit={x:L.at(-1).x,z,r:4.3,d:1.75} }
+  if((t==CANYON||t==ROCKY)&&(i==0||R(5)<.6)){ const z=z0+80+40*((g+1+(R(6)*2|0))%3); for(const s of[-1,1]) put({k:'pipe',block:1,z:z+s*(R(7+s)-.2)*2,a:Math.PI/2+(R(12+s)-.5)*.5},s*4.5+(R(8)-.5)) }
+  if(t==TUNNEL&&R(5)<.6) put({k:'pipe',block:1,z:z0+118+R(6)*6,a:Math.PI/2+(R(7)-.5)*.5},R(8)-.5);
+  if(t==FOREST&&R(5)<.85) put({k:'log',block:1,z:z0+83+R(6)*4,a:Math.PI/2+(R(7)-.5)*.4},(R(8)-.5)*.6);
+  return L; }
+let pitI=null,pitP=null; const pitNear=z=>{ const i=Math.floor(z/SEG); if(i!==pitI){ pitP=findsAt(i).pit; pitI=i } return pitP&&Math.abs(z-pitP.z)<pitP.r*1.6?pitP:null };
+// plants and stones keep out of these places
+const findClear=(x,z)=>{ for(const o of findsAt(Math.floor(z/SEG))) if(o.at!='lake'&&(o.block?Math.abs(z-o.z)<1.8&&Math.abs(x-o.x)<4.8:Math.hypot(x-o.x,(z-o.z)/1.3)<3.4)) return false; return true };
 function groundAt(x,z){           // physical + visual floor height
   const s=at(z); let d=x-s.c; const w=d>0?s.l:s.r, m=w+s.tw; d=clamp(d,-m,m); const ad=Math.abs(d);
   const t=Math.max(0,ad-w)/s.tw, X=s.c+d, far=(1-.8*sstep(22,50,ad))*(1-.45*sstep(6.5,3.5,ad)), b=s.b,tw=s.tw;
   let y=b+s.d+s.ro*(.5*n2(X/11,z/12)+.17*far*n2(X/4.2+9,z/4.6))+.15*s.w*far*Math.sin(z*1.12)+(6.5*t*t+t*.7*n2(X/3,z/3))*tw/9;
   if(s.kn>0) y+=(d>0?s.kl:s.kr)*sstep(4.7,10.4,ad)+s.kn*sstep(4.4,7,ad)*(.45*n2(X/3.1,z/3.4)+.95*n2(X/6.5+5,z/7.5));
   if(s.pl>0) y+=s.pl*2.6*sstep(10,40,ad)*n2(X/26,z/30);
+  { const P=pitNear(z); if(P){ const u=Math.hypot(X-P.x,(z-P.z)/1.6)/P.r; if(u<1) y-=P.d*sstep(1,.42,u) } }
   if(s.o>.5){ const L=lakeNear(z); if(L){const k=lakeMask(L,d,z,X); if(k>0) y=lerp(y,L.lvl-1.5,k); const ds=d*L.sd; if(ds<19&&Math.abs(z-L.zf)<8.5){ const c=chanK(X,z,L.zf,L.zc)*sstep(19,14,ds); if(c>0) y=Math.min(y,lerp(y,L.lvl-.36-.10*n2(X/2.3,z/2.3),c)); }} }
   if(s.f>.5){ const q=streamNear(z); if(q)y=lerp(y,q.lvl-.36-.10*n2(X/2.3,z/2.3),chanK(X,z,q.zc,q.ph)); }
   for(const c of craters){ const dz=z-c.z; if(dz>c.r*1.7||dz<-c.r*1.7) continue; const u=Math.hypot(s.c+d-c.x,dz)/c.r; if(u<1.7) y+=crH(u,c.d); }

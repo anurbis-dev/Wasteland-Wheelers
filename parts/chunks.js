@@ -123,7 +123,7 @@ const FE=new Float32Array(17*11*2), GX=new Float32Array((FC+1)*(ROWS+3)), GY=new
 function instanced(grp,geo,mat,list,ox,oy,z0,place,shadow,thr=.2,sun=null){ if(!list.length) return null; const g=new THREE.BufferGeometry(); for(const k in geo.attributes) g.setAttribute(k,geo.attributes[k]);
   const A=new Float32Array(list.length*4),im=new THREE.InstancedMesh(g,mat,list.length),M=new THREE.Matrix4(),q=new THREE.Quaternion(),e=new THREE.Euler(),p=V(),s=V(),c=new THREE.Color();
   list.forEach((o,i)=>{ place(o,e,p,s); p.x-=ox;p.y-=oy;p.z-=z0; im.setMatrixAt(i,M.compose(p,q.setFromEuler(e),s)); if(o.tint) im.setColorAt(i,c.set(o.tint));
-    if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); A.set([BE[0],BE[1],thr,o.g||0],i*4); });
+    if(sun)sun(o);else bakeSun(o.x,o.y+(o.h||1),o.z,D4,1.8); A.set([BE[0],BE[1],thr,o.g||0],i*4); if(o.kind==2){o.im=im;o.ii=i} });
   g.setAttribute('aux',new THREE.InstancedBufferAttribute(A,4)); im.receiveShadow=im.userData.cast=shadow; /* cast: into the baked map, leafsh.js */ im.computeBoundingSphere(); grp.add(im); return im; }
 /* Plants of all chunks are drawn from shared pools: one per geometry and detail level. A chunk only keeps records (matrices, sun
    intervals, colours, bounding spheres); every few frames a pool is refilled with the plants the lens can actually see, nearest strips
@@ -166,7 +166,7 @@ function poolStep(){ const c=cam.position; cam.updateMatrixWorld(); pV.copy(cam.
   let all=false; if(Math.abs(c.x-pB.x)>400||Math.abs(c.y-pB.y)>400||Math.abs(c.z-pB.z)>800){ pB.set(Math.round(c.x/256)*256,Math.round(c.y/256)*256,Math.round(c.z/256)*256); all=true }
   for(const P of pools.values()) if(all||P.dirty||(poolN+P.id)%6==0||P.d.dot(pD)<.9962||P.p.distanceToSquared(c)>PM*PM) poolFill(P); }
 function* buildChunk(ci){
-  const z0=ci*CH, grp=new THREE.Group(), rocks=[], brush=[], sink=[], stain=(x,z,a,b,h=1e6,y)=>{const g=groundAt(x,z),e=.6; sink.push(x,z,a,b,h,y===undefined?0:y-g,(groundAt(x+e,z)-groundAt(x-e,z))/2/e,(groundAt(x,z+e)-groundAt(x,z-e))/2/e)}, /* outline, half height and centre above the ground, slope of the ground: see shSink */ s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
+  const z0=ci*CH, grp=new THREE.Group(), rocks=[], brush=[], sink=[], stain=(x,z,a,b,h=1e6,y)=>{const g=groundAt(x,z),e=.6; return sink.push(x,z,a,b,h,y===undefined?0:y-g,(groundAt(x+e,z)-groundAt(x-e,z))/2/e,(groundAt(x,z+e)-groundAt(x,z-e))/2/e)-8}, /* outline, half height and centre above the ground, slope of the ground: see shSink */ s0={...at(z0+CH/2)}, ox=s0.c, oy=s0.b, lake=s0.o>.4?lakeNear(z0+CH/2):null; grp.position.set(ox,oy,z0); let flo;
   const fe=new Float32Array(17*11*2); const colD=(s,i)=>{const u=i/FC*2-1,e=1+.9*s.pl;return Math.sign(u)*Math.pow(Math.abs(u),e)*((u>0?s.l:s.r)+s.tw+1.2)};
   { // floor: heights with one border row on each side, normals from neighbours, sun intervals on a coarse lattice
     const W=FC+1,n=W*(ROWS+1),P=new Float32Array(n*3),N=new Float32Array(n*3),A=new Float32Array(n*4);
@@ -303,7 +303,7 @@ function* buildChunk(ci){
         const nx=1.7*n2(zz/6.5,h/5+sd*40)+.8*n2(zz/2.7,h/2.4+sd*80); drape.push({x:s.c+sd*(ft+Math.max(-1.6,setback(z,sd,h)+nx)-.25),y:y0+h,z,s:.9+r()*1.1,a:(sd>0?Math.PI:0)+(r()-.5)*.5,h:0,t:0,g:1.7,tint:tn_()}); }
       for(let i=0;i<9;i++){ const z=z0+r()*CH,s={...at(z)}; if(r()>s.f*1.2) continue; const sd=r()<.5?1:-1,ft=(sd>0?s.l:s.r)+s.tw,h=wallTop(z,sd); rim[r()*3|0].push({x:s.c+sd*(ft+setback(z,sd,h-.3)+1.2+r()*2),y:groundAt(s.c+sd*ft,z)+h-.9,z,a:(sd>0?Math.PI:0)+(r()-.5)*1.2,h:6,t:(r()-.5)*.08,g:1,tint:tn_(),...shape(.72+r()*.4,.65,1.25)}); } }
     if(o<=.35) for(let i=0,n=(pl*26+(1-tn)*3)*(1-fo);i<n;i++){ const z=z0+r()*CH,sd=r()<.5?1:-1,s=at(z),x=s.c+sd*(7+r()*(6+wd*2)); ferns.push({x,z,y:groundAt(x,z),s:.35+r()*.55,a:r()*6,h:.4,t:0,tint:r()<.5?0xffb060:0xff9050}); }
-    yield;
+    for(const l of[list,ferns,broads,fernF,bush,...palms,...trees]) for(let i=l.length;i--;) if(!(l[i].kind>4)&&!findClear(l[i].x,l[i].z)) l.splice(i,1); yield;
     for(const small of[true,false]) instanced(grp,small?pebGeo:rockGeo,rockMat,list.filter(o=>!o.kind==small),ox,oy,z0,(o,e,p,s)=>{const f=o.kind==1;e.set(f?0:o.b[0]*.6,o.a,f?0:o.b[1]*.6);p.set(o.x,o.y+(o.kind==2||o.kind==5?o.h*.25:0),o.z);s.set(o.r,o.h,o.r*(f?1:.75+o.b[2]*.4))},!small); yield;
     const pv=(o,e,p,s)=>{e.set(o.t,o.a,o.t);p.set(o.x,o.y-.08,o.z);const w=o.s*(o.w||1),e_=o.th?Math.pow(o.th,.2):1; s.set(w*2*e_/(1+e_),o.s*(o.sy||1),w*2/(1+e_))}; // x:z ratio carries the trunk thickness, see the shader
     const vg=veg(),rec=[],hi=1,lo=2,small=3,put=(geo,l,sh,to,low,mat=leafMat,D=LOWD)=>{const m=plants(geo,mat,l,ox,oy,z0,pv,sh,to===hi?D:to===lo?-D:to===small?500+MID:0,low?gs:null);if(m)rec.push(m)};
@@ -318,8 +318,8 @@ function* buildChunk(ci){
     if(o>.3||fo>.2) yield* growGrass(grp,ci,ox,oy,gs,turf);
     const cast=[],cs=(l,h,r,k,off=0)=>{for(const o of l) cast.push(o.x+Math.cos(o.a)*off*o.s,o.z-Math.sin(o.a)*off*o.s,h*o.s*(o.sy||1),r*o.s*(o.w||1),k)};
     vg.trees.forEach((t,v)=>cs(trees[v],t.top,t.R,t.k,t.off));cs(palms[0],6.6,3.0,.55,1.5);cs(palms[1],8.3,2.6,.58,.2);cs(palms[2],2.9,1.9,.62,.2);cs(bush,.4,1.15,.62);cs(broads,.5,1.2,.42);cs(ferns,.4,1.0,.38);
-    for(const o of list) if(o.kind==2||o.kind==5) cast.push(o.x,o.z,o.h*.5,o.r*1.08,.8);
-    for(const o of list) if((o.kind==2||o.kind==5)&&o.r>.35){ const y=o.y+o.h*.25; if(Math.abs(y-groundAt(o.x,o.z))<o.h+.6) stain(o.x,o.z,o.r*.95,o.r*.95,o.h*.95,y) }
+    for(const o of list) if(o.kind==2||o.kind==5) o.cs=cast.push(o.x,o.z,o.h*.5,o.r*1.08,.8)-5;
+    for(const o of list) if((o.kind==2||o.kind==5)&&o.r>.35){ const y=o.y+o.h*.25; if(Math.abs(y-groundAt(o.x,o.z))<o.h+.6) o.sk=stain(o.x,o.z,o.r*.95,o.r*.95,o.h*.95,y) }
     for(let v=0;v<6;v++) for(const o of trees[v]){ const R=(.05+vg.trees[v].r0)*o.s*o.th; if(R>.22) stain(o.x,o.z,R,R) }
     grp.userData={cast,turf,rec,sink};
     { // contact shade on the ground under stones, plants and along the cliffs

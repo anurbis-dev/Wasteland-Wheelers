@@ -1,15 +1,15 @@
 /* ================= input ================= */
-const keys={}, touch={steer:0,gas:0,brake:0,nitro:0,hand:0}; let auto=saved.auto??true, demo=!saved.drive;
+const keys={}, touch={steer:0,gas:0,brake:0,nitro:0,hand:0,reel:0}; let auto=saved.auto??true, demo=!saved.drive;
 function setAuto(v){auto=v;if(v)engine(true);$('bAuto').setAttribute('aria-pressed',v)}
 // the player starts from a standstill; until the first pedal the parking brake holds the car on slopes
 let parked=false;
 function takeOver(){demo=false;engine(true,true);swapEnd();cabWarm();reset(car.p.z);parked=true;fullscreen();$('ui').classList.remove('demo');setAuto(false);setCam(0);zoneNow=-1;setSound(true)}
-// the action of the character (E, X on a gamepad): nothing listens to it yet
+// the action (E, X on a gamepad): the winch listens to it and hooks or lets go, see winch.js
 const action=()=>dispatchEvent(new Event('action'));
 const KM={KeyW:'u',ArrowUp:'u',KeyS:'d',ArrowDown:'d',KeyA:'l',ArrowLeft:'l',KeyD:'r',ArrowRight:'r',Space:'h',ShiftLeft:'n',ShiftRight:'n'};
-addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)action(); if(e.code=='KeyI'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
-addEventListener('keyup',e=>{const k=KM[e.code];if(k)keys[k]=0});
-addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
+addEventListener('keydown',e=>{ if(!$('volBox').hidden){ if(e.code=='Escape'){volBox(false);$('bSnd').focus();return} if($('volBox').contains(e.target)&&e.code.startsWith('Arrow')) return; if(KM[e.code]) volBox(false) } if(e.code=='Escape'||e.code=='KeyM'){menu(!$('menu').classList.contains('on'));return} if(paused||$('menu').classList.contains('on')) return; if(e.target.tagName=='BUTTON'&&(e.code=='Space'||e.code=='Enter')&&demo) return; const k=KM[e.code]; if(k){e.preventDefault();keys[k]=1;if(demo)takeOver();else if(auto)setAuto(false)} if(e.code=='KeyC')nextCam(); if(e.code=='KeyE'&&!e.repeat&&!demo)action(); if(e.code=='KeyQ'&&!demo)keys.q=1; if(e.code=='KeyI'&&!e.repeat&&!demo)engine(!eng.on); if(e.code=='KeyR'){reset(car.p.z);snap=true} });
+addEventListener('keyup',e=>{if(e.code=='KeyQ')keys.q=0;const k=KM[e.code];if(k)keys[k]=0});
+addEventListener('blur',()=>{for(const k in keys)keys[k]=0;touch.reel=touch.gas=touch.brake=touch.nitro=touch.hand=touch.steer=0});
 /* The engine: on is what the driver wants, run says it turns by itself, t counts the starter down. Stopping it switches the autopilot off;
    a new press on the gas or nitro starts it again, so nobody gets stuck with a silent car. */
 const CRANK=.9, eng={on:true,run:true,t:0,spin:1,held:false};
@@ -75,7 +75,7 @@ function control(dt){
     input.steer=clamp(a*3.4-car.w.y*.15,-1,1); input.gas=clamp((goal-sp)*.35+.25,0,1); input.brake=sp>goal+4?.5:0; input.hand=0; input.nitro=0;
     stuck=sp<1.5?stuck+dt:0; if(stuck>3){reset(z+4);snap=true;stuck=0} }
   else { input.steer=clamp(touch.steer+pad.steer+(keys.l||0)-(keys.r||0),-1,1);input.gas=Math.max(touch.gas,touch.nitro,pad.gas,pad.nitro,keys.u||0,keys.n||0);input.brake=Math.max(touch.brake,pad.brake,keys.d||0);input.hand=Math.max(keys.h||0,touch.hand,pad.hand);input.nitro=touch.nitro||pad.nitro||keys.n||0; if(input.gas||input.brake||input.hand) parked=false; if(parked) input.hand=1;
-    stuck=eng.run&&Math.max(input.gas,input.brake)>.5&&car.v.length()<1.2?stuck+dt:0; if(stuck>2.5){reset(car.p.z+3);snap=true;stuck=0} }
+    stuck=eng.run&&!hooked()&&Math.max(input.gas,input.brake)>.5&&car.v.length()<1.2?stuck+dt:0; if(stuck>2.5){reset(car.p.z+3);snap=true;stuck=0} }
   car.flip=(up.y<.35&&car.v.length()<4)?(car.flip||0)+dt:0; if(car.flip>1.6||!isFinite(car.p.x+car.q.w)||car.p.y<at(car.p.z).b-15){reset(isFinite(car.p.z)?car.p.z:0);snap=true}
 }
 

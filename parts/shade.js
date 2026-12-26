@@ -6,7 +6,7 @@ function shBegin(){ const d=cam.getWorldDirection(_a), l=Math.hypot(d.x,d.z)||1,
   for(const[k,c]of chunks) if(c.grp.userData.cast&&(k+1)*CH>z*SHC-16&&k*CH<(z+SHN)*SHC+16) L.push(c.grp.userData.cast);
   const h=Math.hypot(sunV.x,sunV.z)||1e-4, t=h/sunV.y; shBack.fill(0);
   for(const[k,c]of chunks) if(c.grp.userData.sink&&(k+1)*CH>z*SHC-8&&k*CH<(z+SHN)*SHC+8) for(let q=c.grp.userData.sink,i=0;i<q.length;i+=8) shSink(q,i,x,z);
-  shJob={x,z,L,i:0,j:0,dx:-sunV.x/h,dz:-sunV.z/h,t,e:Math.min(1+.42*t,2.8)}; }
+  loadShade(L,x,z); shJob={x,z,L,i:0,j:0,dx:-sunV.x/h,dz:-sunV.z/h,t,e:Math.min(1+.42*t,2.8)}; }
 /* Ground covered by something that stands in it: full just inside the outline, then it fades out over SKF metres. The distance is measured in space
    to the ground as it slopes there (a plane), not on the map seen from above, so on a hillside the stain does not stretch downhill. */
 const SKF=2.6;
